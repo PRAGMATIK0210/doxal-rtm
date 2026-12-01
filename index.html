@@ -4604,7 +4604,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
         <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Clients actifs</option><option value="prospect">Prospects</option></select>
-        <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select>
+        <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select><select id="filter-position"><option value="">Position : toutes</option><option value="verif">Vérifiées uniquement</option></select>
         <button class="btn" id="carte-export-kml">${icon('map')} Exporter vers Google Maps</button>
       </div>
     </div>
@@ -4617,14 +4617,14 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   function apply(){
     const sec = content.querySelector('#filter-secteur').value;
     const s = content.querySelector('#filter-statut').value;
-    const f = content.querySelector('#filter-frigo').value;
-    let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) );
+    const f = content.querySelector('#filter-frigo').value; const pos = content.querySelector('#filter-position').value;
+    let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) && (pos!=='verif' || !clientPositionIsFallback(c)) );
     drawSenegalMap(content.querySelector('#senegal-map'), filtered, user, senegalColorMode);
     drawZoneMap(content.querySelector('#zone-map'), filtered, user);
   }
   content.querySelector('#filter-secteur').addEventListener('change', apply);
   content.querySelector('#filter-statut').addEventListener('change', apply);
-  content.querySelector('#filter-frigo').addEventListener('change', apply);
+  content.querySelector('#filter-frigo').addEventListener('change', apply); content.querySelector('#filter-position').addEventListener('change', apply);
   content.querySelector('#carte-export-kml').addEventListener('click', ()=> exportClientsKML(list)); content.querySelector('#senegal-mode-frigo').addEventListener('click', ()=>{ senegalColorMode='frigo'; content.querySelector('#senegal-mode-frigo').className='btn sm'; content.querySelector('#senegal-mode-secteur').className='btn ghost sm'; apply(); }); content.querySelector('#senegal-mode-secteur').addEventListener('click', ()=>{ senegalColorMode='secteur'; content.querySelector('#senegal-mode-secteur').className='btn sm'; content.querySelector('#senegal-mode-frigo').className='btn ghost sm'; apply(); });
   apply();
 }

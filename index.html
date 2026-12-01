@@ -4786,12 +4786,12 @@ function renderActiviteGenerale(content, user){
     const sinceISO = from!==undefined ? from : (content.querySelector('#ag-from').value||periodCutoff(30));
     const toISO = to!==undefined ? to : (content.querySelector('#ag-to').value||todayISO());
     const secteur = content.querySelector('#ag-secteur').value;
-    let visites = filteredVisites({secteur, sinceISO, toISO}).sort((a,b)=> a.date<b.date?1:-1);
+    let visites = filteredVisites({secteur, sinceISO, toISO}).sort((a,b)=> (b.timestamp||b.date).localeCompare(a.timestamp||a.date));
     let fiches = [...APP.fiches.values()].filter(f=>{
       if(f.date < sinceISO || f.date > toISO) return false;
       if(secteur){ const c = APP.clients.get(f.clientId); if(!c || c.secteur!==secteur) return false; }
       return true;
-    }).sort((a,b)=> a.date<b.date?1:-1);
+    }).sort((a,b)=> (b.timestamp||b.date).localeCompare(a.timestamp||a.date));
 
     const vendues = visites.filter(v=>v.statut==='vendu');
     const ca = vendues.reduce((s,v)=>s+v.montantTotal,0);

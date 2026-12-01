@@ -2734,7 +2734,7 @@ function projectGeo(lng, lat, bounds, w, h, pad){
   const offY = pad + (h-2*pad-spanY*scale)/2;
   return [offX + (lng-bounds.minLng)*cosLat*scale, offY + (bounds.maxLat-lat)*scale];
 }
-function drawSenegalMap(container, clients, user, colorMode){ colorMode = colorMode || 'frigo';
+function jitterPx(id){ id=String(id||''); let h=0; for(let i=0;i<id.length;i++){ h=(h*31+id.charCodeAt(i))|0; } const a=((h>>>0)/4294967295)*Math.PI*2; const r=((h>>>8)%100)/100; return [Math.cos(a)*r, Math.sin(a)*r]; } function drawSenegalMap(container, clients, user, colorMode){ colorMode = colorMode || 'frigo';
   container.innerHTML = '';
   const W=320, H=300, PAD=12;
   const bounds = geoBoundsOf(SENEGAL_OUTLINE);
@@ -2750,9 +2750,9 @@ function drawSenegalMap(container, clients, user, colorMode){ colorMode = colorM
   let exactCount = 0;
   clients.forEach(c=>{
     if(c.lat==null || c.lng==null) return;
-    const [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
+    let [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
     const isExact = !clientPositionIsFallback(c);
-    if(isExact) exactCount++;
+    if(isExact) exactCount++; if(!isExact){ const jp=jitterPx(c.id); x+=jp[0]*5.5; y+=jp[1]*5.5; }
     const dot = svgEl('circle', {cx:x,cy:y, r: isExact?3.4:2.2,
       fill: isExact ? (colorMode==='secteur' ? clientPrimaryZoneColor(c.secteur) : (c.aFrigo ? 'var(--good)' : 'var(--warning)')) : 'none',
       stroke: isExact ? 'var(--surface)' : 'var(--text-muted)', 'stroke-width':1,
@@ -2787,8 +2787,8 @@ function drawZoneMap(container, clients, user){
   const bg = svgEl('rect', {x:0,y:0,width:W,height:H,rx:8,fill:'var(--surface-2)'}); svg.appendChild(bg);
   const tooltip = getTooltipEl();
   clients.forEach(c=>{
-    const [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
-    const isProspect = c.statut==='prospect';
+    let [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
+    if(clientPositionIsFallback(c)){ const jp=jitterPx(c.id); x+=jp[0]*9; y+=jp[1]*9; } const isProspect = c.statut==='prospect';
     const v = clientCommerciaux(c).map(id=>visiteToday(c.id, id)).find(Boolean) || null;
     const isAValider = c.statut==='a_valider';
     const color = v ? visiteStatutColor(v) : clientPrimaryZoneColor(c.secteur);

@@ -2734,7 +2734,7 @@ function projectGeo(lng, lat, bounds, w, h, pad){
   const offY = pad + (h-2*pad-spanY*scale)/2;
   return [offX + (lng-bounds.minLng)*cosLat*scale, offY + (bounds.maxLat-lat)*scale];
 }
-function jitterPx(id){ id=String(id||''); let h=0; for(let i=0;i<id.length;i++){ h=(h*31+id.charCodeAt(i))|0; } const a=((h>>>0)/4294967295)*Math.PI*2; const r=((h>>>8)%100)/100; return [Math.cos(a)*r, Math.sin(a)*r]; } function drawSenegalMap(container, clients, user, colorMode){ colorMode = colorMode || 'frigo';
+function drawSenegalMap(container, clients, user, colorMode){ colorMode = colorMode || 'frigo';
   container.innerHTML = '';
   const W=320, H=300, PAD=12;
   const bounds = geoBoundsOf(SENEGAL_OUTLINE);
@@ -2750,9 +2750,9 @@ function jitterPx(id){ id=String(id||''); let h=0; for(let i=0;i<id.length;i++){
   let exactCount = 0;
   clients.forEach(c=>{
     if(c.lat==null || c.lng==null) return;
-    let [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
+    const [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
     const isExact = !clientPositionIsFallback(c);
-    if(isExact) exactCount++; if(!isExact){ const jp=jitterPx(c.id); x+=jp[0]*5.5; y+=jp[1]*5.5; }
+    if(isExact) exactCount++;
     const dot = svgEl('circle', {cx:x,cy:y, r: isExact?3.4:2.2,
       fill: isExact ? (colorMode==='secteur' ? clientPrimaryZoneColor(c.secteur) : (c.aFrigo ? 'var(--good)' : 'var(--warning)')) : 'none',
       stroke: isExact ? 'var(--surface)' : 'var(--text-muted)', 'stroke-width':1,
@@ -2787,8 +2787,8 @@ function drawZoneMap(container, clients, user){
   const bg = svgEl('rect', {x:0,y:0,width:W,height:H,rx:8,fill:'var(--surface-2)'}); svg.appendChild(bg);
   const tooltip = getTooltipEl();
   clients.forEach(c=>{
-    let [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
-    if(clientPositionIsFallback(c)){ const jp=jitterPx(c.id); x+=jp[0]*9; y+=jp[1]*9; } const isProspect = c.statut==='prospect';
+    const [x,y] = projectGeo(c.lng, c.lat, bounds, W, H, PAD);
+    const isProspect = c.statut==='prospect';
     const v = clientCommerciaux(c).map(id=>visiteToday(c.id, id)).find(Boolean) || null;
     const isAValider = c.statut==='a_valider';
     const color = v ? visiteStatutColor(v) : clientPrimaryZoneColor(c.secteur);
@@ -4597,14 +4597,14 @@ async function exportClientsQrPDF(clients, triggerBtn){
 function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   const isCommercial = user.role==='commercial';
   let list = isCommercial ? [...myClients(user.id), ...myProspects(user.id), ...myAValider(user.id)]
-    : visibleClients().filter(c=>c.statut==='actif'||c.statut==='prospect'||c.statut==='a_valider');
+    : visibleClients().filter(c=>c.statut==='actif'||c.statut==='prospect'||c.statut==='a_valider'); list = list.filter(c=>!clientPositionIsFallback(c));
   content.innerHTML = `
     ${demoBannerHTML()}
     <div class="page-head"><div><h1>Carte clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
         <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Clients actifs</option><option value="prospect">Prospects</option></select>
-        <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select><select id="filter-position"><option value="">Position : toutes</option><option value="verif">Vérifiées uniquement</option></select>
+        <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select>
         <button class="btn" id="carte-export-kml">${icon('map')} Exporter vers Google Maps</button>
       </div>
     </div>
@@ -4617,14 +4617,14 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   function apply(){
     const sec = content.querySelector('#filter-secteur').value;
     const s = content.querySelector('#filter-statut').value;
-    const f = content.querySelector('#filter-frigo').value; const pos = content.querySelector('#filter-position').value;
-    let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) && (pos!=='verif' || !clientPositionIsFallback(c)) );
+    const f = content.querySelector('#filter-frigo').value;
+    let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) );
     drawSenegalMap(content.querySelector('#senegal-map'), filtered, user, senegalColorMode);
     drawZoneMap(content.querySelector('#zone-map'), filtered, user);
   }
   content.querySelector('#filter-secteur').addEventListener('change', apply);
   content.querySelector('#filter-statut').addEventListener('change', apply);
-  content.querySelector('#filter-frigo').addEventListener('change', apply); content.querySelector('#filter-position').addEventListener('change', apply);
+  content.querySelector('#filter-frigo').addEventListener('change', apply);
   content.querySelector('#carte-export-kml').addEventListener('click', ()=> exportClientsKML(list)); content.querySelector('#senegal-mode-frigo').addEventListener('click', ()=>{ senegalColorMode='frigo'; content.querySelector('#senegal-mode-frigo').className='btn sm'; content.querySelector('#senegal-mode-secteur').className='btn ghost sm'; apply(); }); content.querySelector('#senegal-mode-secteur').addEventListener('click', ()=>{ senegalColorMode='secteur'; content.querySelector('#senegal-mode-secteur').className='btn sm'; content.querySelector('#senegal-mode-frigo').className='btn ghost sm'; apply(); });
   apply();
 }

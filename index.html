@@ -4378,15 +4378,15 @@ function renderTourneeProspecter(body, user){
   });
 }
 
-function renderClientsDB(content, user){
+function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? daysBetween(lv, todayISO()) : null; } function clientDecrochageDormant(c){ if(c.statut!=='actif') return null; const j = clientJoursSansPassage(c); if(j===null || j>=30) return 'dormant'; if(j>=14) return 'decrochage'; return null; } function clientDernierPassageCellHTML(c){ if(c.statut!=='actif') return '—'; const j = clientJoursSansPassage(c); if(j===null) return '<span class="status-pill critical">Jamais visité</span>'; if(j>=30) return '<span class="status-pill critical">Dormant · '+j+'j</span>'; if(j>=14) return '<span class="status-pill warning">En décrochage · '+j+'j</span>'; return j===0 ? "Aujourd'hui" : (j===1 ? 'Hier' : ('il y a '+j+'j')); } function renderClientsDB(content, user){
   const isCommercial = user.role==='commercial';
   const isAdv = user.role==='adv';
   const canScanLookup = user.role==='adv' || user.role==='direction' || user.role==='superviseur'; const isSuperviseur = user.role==='superviseur';
   const allClients = isCommercial ? [...APP.clients.values()].filter(c=>clientHasCommercial(c, user.id)) : [...APP.clients.values()];
-  let list = allClients.filter(c=>!c.archive);
+  let list = allClients.filter(c=>!c.archive); const decrochageCount = list.filter(c=>clientDecrochageDormant(c)==='decrochage').length; const dormantCount = list.filter(c=>clientDecrochageDormant(c)==='dormant').length;
   content.innerHTML = `
     ${demoBannerHTML()}
-    <div class="page-head"><div><h1>Base de données clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente${isCommercial?' dans votre portefeuille':''}</p></div>
+    <div class="page-head"><div><h1>Base de données clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente${isCommercial?' dans votre portefeuille':''}</p></div>${(decrochageCount||dormantCount) ? `<div class="banner" style="width:100%;order:2;margin-top:4px;">⚠ ${decrochageCount} client${decrochageCount>1?'s':''} en décrochage (14 à 29 jours sans passage) et ${dormantCount} dormant${dormantCount>1?'s':''} (30 jours et plus, ou jamais visité) — utilisez le filtre « Activité » ci-dessous pour les voir.</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${canScanLookup ? `<button class="btn primary" id="go-scan-lookup">${icon('camera')} Scanner un client</button>` : ''}
         ${isAdv ? `<button class="btn" id="clients-qr-pdf">${icon('camera')} Feuille de QR codes</button>` : ''}
@@ -4400,14 +4400,14 @@ function renderClientsDB(content, user){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
       ${!isCommercial ? `<select id="filter-commercial"><option value="">Tous les commerciaux</option>${[...APP.profils.values()].filter(p=>p.role==='commercial').map(p=>`<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('')}</select>` : ''}
       <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
-      <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Actifs</option><option value="a_valider">En attente ADV</option><option value="prospect">Prospects</option><option value="archive">Archivés</option></select>
+      <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Actifs</option><option value="a_valider">En attente ADV</option><option value="prospect">Prospects</option><option value="archive">Archivés</option></select><select id="filter-activite"><option value="">Activité : toutes</option><option value="decrochage">En décrochage (14 à 29j sans passage)</option><option value="dormant">Dormants (30j+ sans passage)</option></select>
       <select id="filter-verif"><option value="">Trier par vérification</option><option value="non_verifie">Non vérifiés d'abord</option><option value="verifie">Vérifiés d'abord</option></select>
     </div>
     ${canScanLookup ? `<div class="banner" style="margin-bottom:14px;">${icon('camera')} Scannez le QR code collé chez un client pour ouvrir directement sa fiche : vous y verrez quel commercial est passé, les ventes effectuées et quel superviseur est passé, avec la date et l'heure de chaque passage.</div>` : ''}
     ${(isCommercial || isSuperviseur) ? `<div class="banner" style="margin-bottom:14px;">Complétez le secteur (auto), la zone, le téléphone, le nombre de visites et les jours de visite de chaque client : tant qu'une information manque, il apparaît « non vérifié » ci-dessous. Cliquez sur une ligne pour compléter.</div>` : ''}
     ${isAdv ? `<div class="banner" style="margin-bottom:14px;">${icon('camera')} Chaque client a son propre QR code à coller sur son point de vente : scanné avec l'appareil photo du téléphone, il ouvre directement sa fiche dans l'application. Cliquez sur une ligne puis sur « Voir / Imprimer le QR code », ou générez une feuille groupée pour tous les clients du filtre actuel.</div>` : ''}
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Code</th><th>Client</th><th>Secteur</th><th>Zone</th><th>Téléphone</th><th>Jours visite</th><th>Commercial</th><th>Statut</th>${isAdv ? '<th>QR</th>' : ''}</tr></thead>
+      <thead><tr><th>Code</th><th>Client</th><th>Secteur</th><th>Zone</th><th>Téléphone</th><th>Jours visite</th><th>Commercial</th><th>Statut</th><th>Dernier passage</th>${isAdv ? '<th>QR</th>' : ''}</tr></thead>
       <tbody id="clients-tbody"></tbody>
     </table></div></div>
   `;
@@ -4429,11 +4429,11 @@ function renderClientsDB(content, user){
   function apply(){
     const com = content.querySelector('#filter-commercial') ? content.querySelector('#filter-commercial').value : '';
     const sec = content.querySelector('#filter-secteur').value;
-    const st = content.querySelector('#filter-statut').value;
+    const st = content.querySelector('#filter-statut').value; const act = content.querySelector('#filter-activite').value;
     const q = normalizeSearch(content.querySelector('#filter-search').value.trim());
     const source = st==='archive' ? allClients.filter(c=>c.archive) : list;
     const filtered = source.filter(c=> (!com||clientHasCommercial(c, com)) && (!sec||c.secteur===sec) && (st==='archive'||!st||c.statut===st)
-      && (!q || [c.nom, c.code, c.telephone, c.zone, c.secteur].some(v=> v && normalizeSearch(v).includes(q))));
+      && (!q || [c.nom, c.code, c.telephone, c.zone, c.secteur].some(v=> v && normalizeSearch(v).includes(q))) && (!act || clientDecrochageDormant(c)===act));
     // Tri optionnel par statut de vérification de la fiche (secteur, zone, téléphone, nombre de
     // visites et jours de visite tous renseignés) — pour repérer d'un coup d'œil tous les clients
     // non vérifiés à compléter en priorité, sans perdre les autres clients du filtre actuel.
@@ -4457,9 +4457,9 @@ function renderClientsDB(content, user){
         <td>${c.telephone?escapeHtml(c.telephone):'—'}</td>
         <td>${(c.joursVisite&&c.joursVisite.length)?c.joursVisite.join(', '):'—'}</td>
         <td>${commercialNoms?escapeHtml(commercialNoms):'—'}</td>
-        <td>${statutPill}</td>
+        <td>${statutPill}</td><td>${clientDernierPassageCellHTML(c)}</td>
         ${isAdv ? `<td><button class="btn ghost sm" data-qr="${c.id}" title="Voir / imprimer le QR code">${icon('camera')}</button></td>` : ''}</tr>`;
-    }).join('') || `<tr><td colspan="${isAdv?9:8}" class="empty-state">Aucun client pour ce filtre.</td></tr>`;
+    }).join('') || `<tr><td colspan="${isAdv?10:9}" class="empty-state">Aucun client pour ce filtre.</td></tr>`;
     tb.querySelectorAll('[data-row]').forEach(r=>r.addEventListener('click', (e)=>{
       if(e.target.closest('[data-qr]')) return;
       openClientModal(r.getAttribute('data-row'), user);
@@ -4471,7 +4471,7 @@ function renderClientsDB(content, user){
   }
   content.querySelector('#filter-secteur').addEventListener('change', apply);
   content.querySelector('#filter-statut').addEventListener('change', apply);
-  content.querySelector('#filter-verif').addEventListener('change', apply);
+  content.querySelector('#filter-verif').addEventListener('change', apply); content.querySelector('#filter-activite').addEventListener('change', apply);
   content.querySelector('#filter-search').addEventListener('input', apply);
   const comSel = content.querySelector('#filter-commercial');
   if(comSel) comSel.addEventListener('change', apply);

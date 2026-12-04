@@ -3747,7 +3747,7 @@ function renderEquipe(content, user){
       const todays = all.filter(c=>(c.joursVisite||[]).includes(today));
       let visited=0, sold=0, ca=0;
       todays.forEach(c=>{ const v=visiteToday(c.id, com.id); if(v){visited++; if(v.statut==='vendu'){sold++; ca+=v.montantTotal;} } });
-      const monthVisites = filteredVisites({commercialId:com.id, sinceISO: periodCutoff(30)});
+      const monthVisites = filteredVisites({commercialId:com.id, sinceISO: isoDate(new Date(todayDate().getFullYear(), todayDate().getMonth(), 1))});
       const caMonth = monthVisites.filter(v=>v.statut==='vendu').reduce((s,v)=>s+v.montantTotal,0);
       const staleClients = all.filter(c=>{ const d = lastVisitDate(c.id); return !d || daysBetween(d, todayISO())>14; });
       const card = document.createElement('div'); card.className='card';
@@ -3758,7 +3758,7 @@ function renderEquipe(content, user){
         </div>
         <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;">
           <div class="kpi-tile"><div class="kpi-label">Tournée du jour</div><div class="kpi-value">${visited}<span style="font-size:12px;color:var(--text-muted);">/${todays.length}</span></div></div>
-          <div class="kpi-tile"><div class="kpi-label">CA 30 jours</div><div class="kpi-value" style="font-size:17px;">${fmtNum(caMonth)}</div></div>
+          <div class="kpi-tile"><div class="kpi-label">CA du mois</div><div class="kpi-value" style="font-size:17px;">${fmtNum(caMonth)}</div></div>
         </div>
         ${staleClients.length ? `<div class="status-pill warning" style="display:inline-flex;margin-bottom:8px;">⚠ ${staleClients.length} client(s) non visité(s) depuis +14 jours</div>
           <div class="table-wrap"><table><tbody>${staleClients.slice(0,5).map(c=>`<tr><td>${escapeHtml(c.nom)}</td><td class="helptext">${lastVisitDate(c.id)?fmtDateFR(lastVisitDate(c.id)):'jamais visité'}</td></tr>`).join('')}</tbody></table></div>`
@@ -3851,7 +3851,7 @@ function openCommercialHistoryModal(commercialId, viewerUser){
 }
 
 /* ============================== TABLEAU DE BORD ============================== */
-function renderDashboard(content, user, opts){
+function monthLabelFR(d){ const s = d.toLocaleDateString('fr-FR', {month:'long', year:'numeric'}); return s.charAt(0).toUpperCase()+s.slice(1); } function monthBounds(d){ const from = new Date(d.getFullYear(), d.getMonth(), 1); const lastDay = new Date(d.getFullYear(), d.getMonth()+1, 0); const t = todayDate(); const to = (from.getFullYear()===t.getFullYear() && from.getMonth()===t.getMonth()) ? t : lastDay; return { fromISO: isoDate(from), toISO: isoDate(to) }; } function monthNavHTML(idPrefix){ return `<div class="month-nav" style="display:flex;align-items:center;gap:6px;"><button type="button" class="btn ghost sm" id="${idPrefix}-month-prev" aria-label="Mois précédent">‹</button><span id="${idPrefix}-month-label" style="min-width:130px;text-align:center;font-weight:600;"></span><button type="button" class="btn ghost sm" id="${idPrefix}-month-next" aria-label="Mois suivant">›</button></div>`; } function wireMonthNav(container, idPrefix, onChange){ let cursor = new Date(todayDate().getFullYear(), todayDate().getMonth(), 1); const labelEl = container.querySelector('#'+idPrefix+'-month-label'); const prevBtn = container.querySelector('#'+idPrefix+'-month-prev'); const nextBtn = container.querySelector('#'+idPrefix+'-month-next'); function isCur(d){ const t=todayDate(); return d.getFullYear()===t.getFullYear() && d.getMonth()===t.getMonth(); } function render(){ labelEl.textContent = monthLabelFR(cursor); nextBtn.disabled = isCur(cursor); const b = monthBounds(cursor); onChange(b.fromISO, b.toISO); } prevBtn.addEventListener('click', ()=>{ cursor = new Date(cursor.getFullYear(), cursor.getMonth()-1, 1); render(); }); nextBtn.addEventListener('click', ()=>{ if(isCur(cursor)) return; cursor = new Date(cursor.getFullYear(), cursor.getMonth()+1, 1); render(); }); render(); } function renderDashboard(content, user, opts){
   const isAll = opts.scope==='all';
   content.innerHTML = `
     ${demoBannerHTML()}
@@ -3860,24 +3860,23 @@ function renderDashboard(content, user, opts){
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${isAll?`<select id="d-commercial"><option value="">Tous les commerciaux</option>${[...APP.profils.values()].filter(p=>p.role==='commercial').map(p=>`<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('')}</select>`:''}
         <select id="d-zone"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
-        ${dateRangeHTML('d', periodCutoff(30), todayISO())}
+        ${monthNavHTML('d')}
         <button class="btn primary" id="d-export">${icon('download')} Exporter Excel</button>
       </div>
     </div>
     <div id="d-body"></div>
   `;
   wireDemoBanner(content);
-  const commercialFixed = isAll ? null : user.id;
+  const commercialFixed = isAll ? null : user.id; let curFrom = periodCutoff(30), curTo = todayISO();
   function apply(from, to){
     const secteur = content.querySelector('#d-zone').value;
     const commercialId = commercialFixed || (content.querySelector('#d-commercial') ? content.querySelector('#d-commercial').value : '') || '';
     renderDashboardBody(content.querySelector('#d-body'), {secteur, sinceISO: from, toISO: to, commercialId, isAll});
   }
-  content.querySelector('#d-zone').addEventListener('change', ()=>apply(content.querySelector('#d-from').value||periodCutoff(30), content.querySelector('#d-to').value||todayISO()));
-  wireDateRange(content, 'd', apply);
-  if(isAll) content.querySelector('#d-commercial').addEventListener('change', ()=>apply(content.querySelector('#d-from').value||periodCutoff(30), content.querySelector('#d-to').value||todayISO()));
+  content.querySelector('#d-zone').addEventListener('change', ()=>apply(curFrom, curTo));
+  wireMonthNav(content, 'd', (from,to)=>{ curFrom=from; curTo=to; apply(from,to); });
+  if(isAll) content.querySelector('#d-commercial').addEventListener('change', ()=>apply(curFrom, curTo));
   content.querySelector('#d-export').addEventListener('click', exportExcel);
-  apply(periodCutoff(30), todayISO());
 }
 
 function renderDashboardBody(box, f){
@@ -3895,7 +3894,7 @@ function renderDashboardBody(box, f){
 
   const ym = todayDate().getFullYear()+'-'+pad2(todayDate().getMonth()+1);
   const objPairs = baseClients.map(c=>({objectif:suggestObjective(c.id), realise:realizedForClientMonth(c.id, ym)}));
-  const objAvg = objPairs.length ? Math.round(objPairs.reduce((s,p)=>s+Math.min(100,(p.realise/Math.max(p.objectif,1))*100),0)/objPairs.length) : 0; const forecast = f.isAll ? salesForecast(f) : null;
+  const objAvg = objPairs.length ? Math.round(objPairs.reduce((s,p)=>s+Math.min(100,(p.realise/Math.max(p.objectif,1))*100),0)/objPairs.length) : 0; const forecast = (f.isAll && f.sinceISO.slice(0,7)===todayISO().slice(0,7)) ? salesForecast(f) : null;
 
   // Panier moyen : CA moyen par vente conclue sur la période.
   const panierMoyen = vendues.length ? ca/vendues.length : 0;

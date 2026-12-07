@@ -384,7 +384,7 @@ function makeSupabaseDbShim(sb){
         const channel = sb.channel('rtm-'+name+'-'+Math.random().toString(36).slice(2))
           .on('postgres_changes', {event:'*', schema:'public', table:name}, ()=>fetchAndEmit())
           .subscribe();
-        return () => { stopped = true; sb.removeChannel(channel); };
+        const unsub = () => { stopped = true; sb.removeChannel(channel); }; unsub.refetch = fetchAndEmit; return unsub;
       }
     };
   }
@@ -872,7 +872,7 @@ function subscribeCollection(name, map, opts){
   });
   listeners.push(unsub);
 }
-let dataSyncStarted = false;
+function resyncAll(){ listeners.forEach(u=>{ if(u && typeof u.refetch==='function'){ try{ u.refetch(); }catch(e){} } }); } let dataSyncStarted = false;
 function startDataSync(){
   if(dataSyncStarted || !APP.db) return;
   dataSyncStarted = true;
@@ -885,7 +885,7 @@ function startDataSync(){
   subscribeCollection('visites', APP.visites, {orderBy:'date'});
   subscribeCollection('fichesSuperviseur', APP.fiches, {orderBy:'date'});
   subscribeCollection('relevesPrix', APP.relevesPrix, {orderBy:'date'}); subscribeCollection('propositions_chargement', APP.propositions);
-  flushOfflineQueue(); // rejoue tout de suite ce qui est resté en attente d'une session précédente
+  setTimeout(sweepProspectsExpires, 5000); setInterval(sweepProspectsExpires, 3600000); flushOfflineQueue(); // rejoue tout de suite ce qui est resté en attente d'une session précédente
 }
 let renderScheduled = false;
 function scheduleRender(){
@@ -1008,8 +1008,8 @@ async function flushOfflineQueue(){
   } finally { offlineFlushing = false; }
   if(synced) toast(`${synced} enregistrement${synced>1?'s':''} en attente synchronisé${synced>1?'s':''}.`, 'good');
 }
-window.addEventListener('online', flushOfflineQueue);
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) flushOfflineQueue(); });
+window.addEventListener('online', ()=>{ flushOfflineQueue(); resyncAll(); });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ flushOfflineQueue(); resyncAll(); } });
 setInterval(flushOfflineQueue, 20000);
 
 // Crée un nouveau document : essaie en direct, et si l'appareil est hors ligne, le place en file
@@ -1205,7 +1205,7 @@ function facturesDetailRowHTML(v, colspan){
     </tbody></table></div>
   </td></tr>`;
 }
-function lastVisitDate(clientId){
+function prospectAgeBase(c){ return (c.prospectRelanceDate && c.prospectRelanceDate > (c.dateCreation||'')) ? c.prospectRelanceDate : c.dateCreation; } function prospectAExpirer(c){ if(!c || c.statut!=='prospect' || c.archive) return false; const base = prospectAgeBase(c); if(!base) return false; if(daysBetween(base, todayISO()) < 15) return false; return !lastVisitDate(c.id); } async function sweepProspectsExpires(){ if(!APP.db || !APP.currentUser) return; const expires = [...APP.clients.values()].filter(prospectAExpirer); for(const c of expires){ try{ await dbUpdate('clients_rtm', c.id, {archive:true, archiveDate: todayISO(), archivePar: null, archiveAuto:true}, APP.clients, `Prospect non visité sous 15 jours — archivage automatique (${c.nom})`); }catch(e){} } } function lastVisitDate(clientId){
   const vs = visitesForClient(clientId);
   return vs.length ? vs[0].date : null;
 }
@@ -2277,7 +2277,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
 
     ${(!scanMode && user.role==='adv') ? (c.archive ? `<div class="card" style="padding:12px 14px;border-color:var(--warning);">
       <div class="card-title" style="margin-bottom:8px;">Client archivé</div>
-      <div class="helptext" style="margin-bottom:10px;">Ce client a été archivé${c.archivePar?(' par '+escapeHtml((APP.profils.get(c.archivePar)||{}).nom||c.archivePar)):''}${c.archiveDate?(' le '+fmtDateFR(c.archiveDate)):''}. Il n'apparaît plus dans les listes de travail (portefeuilles, recherche, tableaux de bord) mais peut être restauré à tout moment.</div>
+      <div class="helptext" style="margin-bottom:10px;">Ce client a été archivé${c.archiveAuto?' automatiquement (prospect non visité au bout de 15 jours)':(c.archivePar?(' par '+escapeHtml((APP.profils.get(c.archivePar)||{}).nom||c.archivePar)):'')}${c.archiveDate?(' le '+fmtDateFR(c.archiveDate)):''}. Il n'apparaît plus dans les listes de travail (portefeuilles, recherche, tableaux de bord) mais peut être restauré à tout moment.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn sm" id="restore-client-btn">↺ Restaurer ce client</button>
         <button class="btn danger sm" id="delete-client-btn">${icon('trash')} Supprimer définitivement</button>
@@ -2477,7 +2477,7 @@ ${user.role==='adv' ? `<label class="field">Nom<input type="text" id="ci-nom" va
     if(!APP.db) return;
     restoreClientBtn.disabled = true; restoreClientBtn.textContent = 'Restauration…';
     try{
-      const r = await dbUpdate('clients_rtm', clientId, {archive:false, archiveDate:null, archivePar:null}, APP.clients, `Restauration ${c.nom}`);
+      const restorePayload = {archive:false, archiveDate:null, archivePar:null, archiveAuto:null}; if(c.statut==='prospect') restorePayload.prospectRelanceDate = todayISO(); const r = await dbUpdate('clients_rtm', clientId, restorePayload, APP.clients, `Restauration ${c.nom}`);
       toast(r.queued ? "Hors connexion — restauration enregistrée sur l'appareil, sera envoyée automatiquement." : `${c.nom} a été restauré.`, r.queued?'warning':'good');
       backdrop.remove();
     }catch(e){

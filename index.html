@@ -4628,7 +4628,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   apply();
 }
 
-function renderClientsFrigo(content, user){
+function renderClientsFrigo(content, user){ let currentFFRows = [];
   // Fenêtre dédiée aux clients équipés d'un frigo, disponible pour les 4 rôles : le commercial y
   // voit son propre portefeuille, les autres rôles (superviseur, ADV, direction) voient l'ensemble
   // des clients frigo de l'organisation, comme pour la Base de données clients et la Carte clients.
@@ -4641,7 +4641,7 @@ function renderClientsFrigo(content, user){
     <div class="page-head"><div><h1>Clients avec frigo</h1><p class="page-sub">${list.length} client${list.length>1?'s':''} équipé${list.length>1?'s':''} d'un frigo${isCommercial?' dans votre portefeuille':''}</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${!isCommercial ? `<select id="ff-commercial"><option value="">Tous les commerciaux</option>${[...APP.profils.values()].filter(p=>p.role==='commercial').map(p=>`<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('')}</select>` : ''}
-        <select id="ff-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
+        <select id="ff-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select><button class="btn ghost sm" id="ff-print">${icon('pdf')} Imprimer la liste</button>
       </div>
     </div>
     <div class="banner" style="margin-bottom:14px;">${icon('fridge')} Tout client équipé d'une vitrine et/ou d'un ou plusieurs congélateurs reçoit un objectif mensuel fixe basé sur son équipement — ${fmtNum(150000)} FCFA pour une vitrine ou un congélateur 200L/300L, ${fmtNum(200000)} pour un congélateur 400L, ${fmtNum(300000)} pour un congélateur 500L (les objectifs s'additionnent si plusieurs congélateurs) — plutôt qu'un objectif calculé sur son historique d'achats.</div>
@@ -4659,7 +4659,7 @@ function renderClientsFrigo(content, user){
       const pct = Math.min(100, Math.round(realise/Math.max(objectif,1)*100));
       return { c, objectif, realise, pct };
     }).sort((a,b)=>b.pct-a.pct);
-    const atteints = rows.filter(r=>r.pct>=100).length;
+    currentFFRows = rows; const atteints = rows.filter(r=>r.pct>=100).length;
     const caTotal = rows.reduce((s,r)=>s+r.realise,0);
     const pctMoy = rows.length ? Math.round(rows.reduce((s,r)=>s+r.pct,0)/rows.length) : 0;
     content.querySelector('#ff-kpis').innerHTML = `
@@ -4687,11 +4687,11 @@ function renderClientsFrigo(content, user){
     box.querySelectorAll('[data-client]').forEach(row=>row.addEventListener('click', ()=>openClientModal(row.getAttribute('data-client'), user, false, true)));
   }
   const secSel = content.querySelector('#ff-secteur'); if(secSel) secSel.addEventListener('change', apply);
-  const comSel = content.querySelector('#ff-commercial'); if(comSel) comSel.addEventListener('change', apply);
+  const comSel = content.querySelector('#ff-commercial'); if(comSel) comSel.addEventListener('change', apply); const ffPrintBtn = content.querySelector('#ff-print'); if(ffPrintBtn) ffPrintBtn.addEventListener('click', ()=>{ if(!currentFFRows.length){ toast('Aucun client à imprimer (vérifiez les filtres).', 'warning'); return; } const comName = comSel && comSel.value ? ((APP.profils.get(comSel.value)||{}).nom||'') : ''; printClientsFrigoListe(currentFFRows, { isCommercial, comName, userNom: isCommercial?user.nom:'' }); });
   apply();
 }
 
-function renderComptesAValider(content, user){ const pendingAllForFilters = visibleClients().filter(c=>c.statut==='a_valider'); const comptesCommercialMap = new Map(); pendingAllForFilters.forEach(c=> clientCommerciaux(c).forEach(id=>{ const p = APP.profils.get(id); if(p) comptesCommercialMap.set(id, p.nom); })); const comptesCommercialOptions = [...comptesCommercialMap.entries()].sort((a,b)=> a[1]<b[1]?-1:1).map(([id,nom])=>`<option value="${id}">${escapeHtml(nom)}</option>`).join('');
+function printClientsFrigoListe(rows, opts){ if(!rows || !rows.length){ toast('Aucun client à imprimer.', 'warning'); return; } const w = window.open('', '_blank', 'width=900,height=1000'); if(!w){ toast("Impossible d'ouvrir la fenêtre d'impression (bloquée par le navigateur).", 'warning'); return; } const isCommercial = opts.isCommercial; const titreCommercial = isCommercial ? (opts.userNom||'') : (opts.comName || 'Tous les commerciaux'); const moisLabel = monthLabelFR(todayDate()); const caTotal = rows.reduce((s,r)=>s+r.realise,0); const atteints = rows.filter(r=>r.pct>=100).length; const pctMoy = rows.length ? Math.round(rows.reduce((s,r)=>s+r.pct,0)/rows.length) : 0; function equipLabel(c){ const parts=[]; if(c.vitrine) parts.push('Vitrine'); (c.congelateurs||[]).forEach(cap=>parts.push('Congélateur '+cap+'L')); return parts.join(' + ')||'—'; } const rowsHTML = rows.map(r=>{ const c=r.c; return `<tr><td>${escapeHtml(c.nom||'')}</td><td>${escapeHtml(c.secteur||'—')}</td><td>${escapeHtml(c.zone||'—')}</td><td>${escapeHtml(equipLabel(c))}</td>${!isCommercial?`<td>${escapeHtml(clientCommerciauxNoms(c)||'—')}</td>`:''}<td class="num">${fmtNum(r.objectif)}</td><td class="num">${fmtNum(r.realise)}</td><td class="num">${r.pct}%</td><td>${lastVisitDate(c.id)?fmtDateFR(lastVisitDate(c.id)):'jamais'}</td></tr>`; }).join(''); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Clients frigo — ${escapeHtml(titreCommercial)}</title><style>body{font-family:sans-serif;color:#111;margin:0;padding:28px;}h1{font-size:19px;margin:0 0 4px;}p.sub{color:#666;margin:0 0 18px;font-size:13px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}th{background:#f3f3f3;}td.num{text-align:right;}.kpis{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;}.kpi{border:1px solid #ddd;border-radius:6px;padding:8px 14px;}.kpi b{display:block;font-size:16px;}.kpi span{font-size:11px;color:#666;text-transform:uppercase;}@media print{a{display:none;}}</style></head><body><h1>DOXAL — Clients avec frigo</h1><p class="sub">${escapeHtml(titreCommercial)} · ${escapeHtml(moisLabel)} · Généré le ${fmtDateFR(todayISO())}</p><div class="kpis"><div class="kpi"><b>${rows.length}</b><span>Clients</span></div><div class="kpi"><b>${fmtNum(caTotal)}</b><span>CA réalisé (FCFA)</span></div><div class="kpi"><b>${pctMoy}%</b><span>Objectif atteint (moy.)</span></div><div class="kpi"><b>${atteints}/${rows.length}</b><span>Objectifs atteints</span></div></div><table><thead><tr><th>Client</th><th>Secteur</th><th>Zone</th><th>Équipement</th>${!isCommercial?'<th>Commercial</th>':''}<th>Objectif</th><th>Réalisé (mois)</th><th>Progression</th><th>Dernière visite</th></tr></thead><tbody>${rowsHTML}</tbody></table><script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script></body></html>`); w.document.close(); } function renderComptesAValider(content, user){ const pendingAllForFilters = visibleClients().filter(c=>c.statut==='a_valider'); const comptesCommercialMap = new Map(); pendingAllForFilters.forEach(c=> clientCommerciaux(c).forEach(id=>{ const p = APP.profils.get(id); if(p) comptesCommercialMap.set(id, p.nom); })); const comptesCommercialOptions = [...comptesCommercialMap.entries()].sort((a,b)=> a[1]<b[1]?-1:1).map(([id,nom])=>`<option value="${id}">${escapeHtml(nom)}</option>`).join('');
   const isAdv = user.role==='adv';
   content.innerHTML = `
     ${demoBannerHTML()}

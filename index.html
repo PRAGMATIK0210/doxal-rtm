@@ -364,15 +364,15 @@ function makeSupabaseDbShim(sb){
             // par défaut de PostgREST (1000 lignes) qui tronquait silencieusement les
             // collections comme clients_rtm une fois qu'elles dépassent ce seuil.
             const PAGE = 1000;
-            let from = 0;
+            let lastId = null;
             while(true){
-              let q = sb.from(name).select('id,fields').order(opts.orderField || 'id', {ascending: opts.orderDir !== 'desc'}).range(from, from + PAGE - 1);
+              let q = sb.from(name).select('id,fields').order('id', {ascending:true}).limit(PAGE); if(lastId !== null) q = q.gt('id', lastId);
               const { data, error } = await q;
               if(stopped) return;
               if(error){ if(errCb) errCb(error); return; }
               rows = rows.concat(data || []);
               if(!data || data.length < PAGE) break;
-              from += PAGE;
+              lastId = data.length ? data[data.length-1].id : lastId;
             }
           }
           cb({ docs: rows.map(row=>({ id: row.id, data: () => (row.fields || {}) })) });

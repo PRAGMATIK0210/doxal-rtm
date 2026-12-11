@@ -448,7 +448,7 @@ function qrUrlForClient(clientId){
 }
 // Génère un QR code (PNG en data URL) pour un texte donné. Résout avec '' si la librairie
 // qrcodejs n'a pas pu se charger (ex : pas de réseau) plutôt que de planter l'app.
-function qrCodeDataURL(text, size){
+/* Jeton QR actuellement actif d'un client : son propre identifiant par défaut, sauf si un QR différent (déjà imprimé pour un autre client, ou neuf) lui a été explicitement attribué sur le terrain ensuite — voir assignQrTokenToClient() ci-dessous. */ function clientQrToken(c){ return (c && c.qrCode) ? c.qrCode : (c ? c.id : ''); } /* Retrouve le client qui détient actuellement tel jeton QR (son propre identifiant par défaut, ou un jeton qui lui a été explicitement attribué). excludeId permet d'ignorer un client donné lors d'une réattribution, pour ne pas se retrouver détenteur de soi-même. */ function clientHoldingQrToken(token, excludeId){ if(!token) return null; for(const c of APP.clients.values()){ if(excludeId && c.id === excludeId) continue; if(clientQrToken(c) === token) return c; } return null; } /* Attribue un QR déjà scanné (étiquette déjà imprimée, même pour un autre client à l'origine, ou code neuf) au client cible. S'il était déjà utilisé par un autre client, celui-ci reçoit aussitôt un nouveau jeton de secours généré localement — il lui suffira de réimprimer son QR depuis sa fiche, sans jamais rester sans code fonctionnel. */ async function assignQrTokenToClient(token, targetClient){ const previous = clientHoldingQrToken(token, targetClient.id); if(previous) await dbUpdate('clients_rtm', previous.id, {qrCode: genLocalId()}, APP.clients, `QR ${previous.nom}`); await dbUpdate('clients_rtm', targetClient.id, {qrCode: token}, APP.clients, `QR ${targetClient.nom}`); return previous; } function qrCodeDataURL(text, size){
   return new Promise((resolve)=>{
     if(typeof window.QRCode === 'undefined'){ resolve(''); return; }
     const holder = document.createElement('div');
@@ -590,11 +590,11 @@ function openQrScanner(opts){
     const idx = text.indexOf(marker);
     if(idx !== -1) text = text.slice(idx + marker.length);
     try{ text = decodeURIComponent(text); }catch(e){}
-    return APP.clients.get(text) ? text : null;
+    const match = clientHoldingQrToken(text); return match ? match.id : null;
   }
   function tryAccept(rawText){
     if(stopped) return;
-    const clientId = resolveClientFromText(rawText);
+    if(opts.rawMode){ let text = String(rawText||'').trim(); const marker = '#/qr/'; const idx = text.indexOf(marker); if(idx === -1){ setStatus("Ce code ne correspond pas à un QR code DOXAL.", 'error'); return; } text = text.slice(idx + marker.length); try{ text = decodeURIComponent(text); }catch(e){} if(!text){ setStatus('QR code invalide.', 'error'); return; } finish(text, null); return; } const clientId = resolveClientFromText(rawText);
     const client = clientId ? APP.clients.get(clientId) : null;
     if(!client){ setStatus("QR code non reconnu — ce n'est pas un client de l'application.", 'error'); return; }
     if(opts.validate){
@@ -673,7 +673,7 @@ function openQrScanner(opts){
 // Point d'entrée quand l'URL de l'app est ouverte sur "#/qr/<clientId>" (scan du QR code
 // collé chez le client). Redirige immédiatement vers le bon flux selon le rôle de l'utilisateur
 // connecté, puis nettoie la route pour que la navigation normale (onglets, retour) reste saine.
-function handleQrScan(clientId, user){
+function handleQrScan(clientId, user){ clientId = (clientHoldingQrToken(clientId)||{}).id || clientId;
   const c = APP.clients.get(clientId);
   if(!c){
     toast("Client introuvable pour ce QR code (il a peut-être été supprimé).", 'critical');
@@ -2183,7 +2183,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
       <button class="modal-close" data-close>${icon('x')}</button>
     </div>
 
-    ${(scanMode || user.role!=='adv') ? '' : `<div class="card" style="padding:12px 14px;">
+    ${(!scanMode && !c.archive && (user.role==='adv' || canRecordVisit)) ? `<div class="card" style="padding:12px 14px;"> <div class="card-head" style="margin-bottom:8px;"> <div class="card-title">${icon('camera')} Associer un QR code à ce client</div> </div> <div class="helptext" style="margin-bottom:8px;">Vous pouvez coller chez ce client n'importe quel QR code déjà imprimé — même s'il porte encore le nom d'un autre client (rayez-le) : scannez-le ici pour l'attribuer à ce client. Si ce code était déjà utilisé ailleurs, l'autre client recevra automatiquement un nouveau QR code à réimprimer.</div> <button class="btn ghost sm" id="assign-qr-btn">${icon('camera')} Scanner un QR code à attribuer</button> <div id="assign-qr-status" class="helptext" style="margin-top:8px;"></div> </div>` : ''} ${(scanMode || user.role!=='adv') ? '' : `<div class="card" style="padding:12px 14px;">
       <div class="card-head" style="margin-bottom:8px;">
         <div class="card-title">QR code du client</div>
         <button class="btn ghost sm" id="toggle-qr">${icon('camera')} Voir / Imprimer le QR code</button>
@@ -2300,7 +2300,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
     qrBox.style.display = opening ? 'block' : 'none';
     if(opening && !qrBox.getAttribute('data-ready')){
       qrBox.innerHTML = `<span class="helptext">Génération du QR code…</span>`;
-      const url = qrUrlForClient(c.id);
+      const url = qrUrlForClient(clientQrToken(c));
       const dataUrl = await qrCodeDataURL(url, 220);
       if(!dataUrl){ qrBox.innerHTML = `<span class="helptext">Impossible de générer le QR code (vérifiez la connexion internet).</span>`; return; }
       qrBox.setAttribute('data-ready', '1');
@@ -2316,7 +2316,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
       qrBox.querySelector('#qr-print').addEventListener('click', ()=>printQrImage(dataUrl, c.nom, clientCommerciauxInitiales(c)));
     }
   });
-  if(autoShowQr && toggleQrBtn) toggleQrBtn.click();
+  if(autoShowQr && toggleQrBtn) toggleQrBtn.click(); const assignQrBtn = backdrop.querySelector('#assign-qr-btn'); if(assignQrBtn) assignQrBtn.addEventListener('click', ()=>{ const statusBox = backdrop.querySelector('#assign-qr-status'); openQrScanner({ title: 'Scanner le QR code à attribuer', hint: "Visez un QR code déjà imprimé (même pour un autre client) pour l'attribuer à ce client.", rawMode: true, onResult: async (token)=>{ const previous = clientHoldingQrToken(token, c.id); const msg = previous ? `Ce QR code est actuellement associé à « ${previous.nom} ». L'attribuer à « ${c.nom} » à la place ? ${previous.nom} recevra automatiquement un nouveau QR code à réimprimer.` : `Associer ce QR code à « ${c.nom} » ?`; if(!confirm(msg)) return; if(statusBox) statusBox.textContent = 'Association en cours…'; try{ await assignQrTokenToClient(token, c); toast(previous ? `QR code attribué à ${c.nom} (nouveau QR généré pour ${previous.nom}).` : `QR code attribué à ${c.nom}.`, 'good'); if(statusBox) statusBox.textContent = ''; const qrBox = backdrop.querySelector('#qr-box'); if(qrBox){ qrBox.removeAttribute('data-ready'); qrBox.style.display='none'; } }catch(e){ toast("Échec de l'association du QR code.", 'critical'); if(statusBox) statusBox.textContent = ''; } } }); });
   const editInfosBtn = backdrop.querySelector('#edit-infos');
   if(editInfosBtn) editInfosBtn.addEventListener('click', ()=>{
     const box = backdrop.querySelector('#infos-edit-box');
@@ -4530,7 +4530,7 @@ async function exportClientsQrPDF(clients, triggerBtn){
     const dataUrls = new Array(clients.length);
     for(let i=0; i<clients.length; i+=BATCH_SIZE){
       const batch = clients.slice(i, i+BATCH_SIZE);
-      const results = await Promise.all(batch.map(c => qrCodeDataURL(qrUrlForClient(c.id), 260)));
+      const results = await Promise.all(batch.map(c => qrCodeDataURL(qrUrlForClient(clientQrToken(c)), 260)));
       results.forEach((url, j)=>{ dataUrls[i+j] = url; });
       if(triggerBtn){ triggerBtn.textContent = `Génération… ${Math.min(i+BATCH_SIZE, clients.length)}/${clients.length}`; }
     }

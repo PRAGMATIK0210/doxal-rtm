@@ -3053,9 +3053,9 @@ function renderAvecProspect(box, content, user, commercialId){
       <label class="field">Zone<select id="fap-zone"><option value="">Choisir…</option>${zones.map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</select></label>
       <label class="field">Nom du commerce<input type="text" id="fap-nom" placeholder="Ex : Boutique Ndiaye"></label>
       <label class="field">Adresse / repère<input type="text" id="fap-adresse" placeholder="Ex : près du marché"></label>
-      <label class="field">Contact<input type="tel" id="fap-contact" placeholder="77 000 00 00"></label>
+      <label class="field">Contact<input type="tel" id="fap-contact" placeholder="77 000 00 00"></label><label class="field">Nombre de visites (par mois)<input type="number" min="1" id="fap-nb" placeholder="Ex : 12"></label>
     </div>
-    <div class="checkbox-row" style="margin-top:10px;"><input type="checkbox" id="fap-vitrine"><label for="fap-vitrine">Point de vente équipé (ou à équiper) d'une vitrine</label></div>
+    <div class="field" style="margin-top:8px;">Jours de visite<div class="checklist-grid" id="fap-jours"></div></div><div class="checkbox-row" style="margin-top:10px;"><input type="checkbox" id="fap-vitrine"><label for="fap-vitrine">Point de vente équipé (ou à équiper) d'une vitrine</label></div>
     <div class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="fap-congel"><label for="fap-congel">Point de vente équipé (ou à équiper) d'un congélateur</label></div>
     <div id="fap-congel-cap" style="display:none;margin-top:6px;max-width:220px;">
       <label class="field">Capacité du congélateur<select id="fap-congel-capacite">${CAPACITES_CONGELATEUR.map(cap=>`<option value="${cap}" ${cap===300?'selected':''}>${cap}L</option>`).join('')}</select></label>
@@ -3066,14 +3066,14 @@ function renderAvecProspect(box, content, user, commercialId){
     <button class="btn primary" id="fap-submit" style="margin-top:16px;width:100%;justify-content:center;">${icon('userplus')} Transmettre ce prospect</button>
   `;
   const gps = wireGpsCapture(box, '#fap-gps-btn', '#fap-gps');
-  const fapCongelCb = box.querySelector('#fap-congel'); const fapCongelCapBox = box.querySelector('#fap-congel-cap');
+  const fapCongelCb = box.querySelector('#fap-congel'); const fapCongelCapBox = box.querySelector('#fap-congel-cap'); const fapJoursSet = new Set(); const fapJoursBox = box.querySelector('#fap-jours'); JOURS_FR.forEach(j=>{ const it=document.createElement('div'); it.className='checklist-item'; it.textContent=j; it.addEventListener('click', ()=>{ if(fapJoursSet.has(j)){fapJoursSet.delete(j);it.classList.remove('on');} else {fapJoursSet.add(j);it.classList.add('on');} }); fapJoursBox.appendChild(it); });
   fapCongelCb.addEventListener('change', ()=>{ fapCongelCapBox.style.display = fapCongelCb.checked ? '' : 'none'; });
   box.querySelector('#fap-submit').addEventListener('click', async ()=>{
     if(!APP.db) return;
     const nom = box.querySelector('#fap-nom').value.trim();
     if(!nom){ toast('Le nom du commerce est requis.', 'warning'); return; }
     const zone = box.querySelector('#fap-zone').value;
-    if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!box.querySelector('#fap-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!box.querySelector('#fap-contact').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; }
+    if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!box.querySelector('#fap-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!box.querySelector('#fap-contact').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; } const fapNbVal = Number(box.querySelector('#fap-nb').value)||0; if(!fapNbVal){ toast('Le nombre de visites mensuelles est requis.', 'warning'); return; } if(!fapJoursSet.size){ toast('Sélectionnez au moins un jour de visite.', 'warning'); return; }
     if(!confirmNoDoublon(nom)) return;
     const btn = box.querySelector('#fap-submit'); btn.disabled=true; btn.textContent='Enregistrement…';
     const fallback = SECTEUR_FALLBACK_COORD[secteur] || [DAKAR_COORD.lat, DAKAR_COORD.lng];
@@ -3084,7 +3084,7 @@ function renderAvecProspect(box, content, user, commercialId){
       congelateurs: box.querySelector('#fap-congel').checked ? [Number(box.querySelector('#fap-congel-capacite').value)] : [],
       aFrigo: box.querySelector('#fap-vitrine').checked || box.querySelector('#fap-congel').checked,
       commercialId, commercialIds: commercialId ? [commercialId] : [],
-      nombreVisites:0, joursVisite: [], objectifMensuel: 150000, statut:'prospect', dateCreation: todayISO(), creePar: user.id,
+      nombreVisites: fapNbVal, joursVisite: [...fapJoursSet], objectifMensuel: 150000, statut:'prospect', dateCreation: todayISO(), creePar: user.id,
       origineProspection:'superviseur', superviseurId: user.id,
       lat: gps.value ? gps.value.lat : fallback[0], lng: gps.value ? gps.value.lng : fallback[1],
     };
@@ -3231,9 +3231,9 @@ function renderSansProspect(box, content, user){
       <label class="field">Zone<select id="fp-zone">${secteurs.map(s=>`<optgroup label="${escapeHtml(s)}">${zonesForSecteur(s).map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field">Nom du commerce<input type="text" id="fp-nom" placeholder="Ex : Boutique Ndiaye"></label>
       <label class="field">Adresse / repère<input type="text" id="fp-adresse" placeholder="Ex : près du marché"></label>
-      <label class="field">Contact<input type="tel" id="fp-contact" placeholder="77 000 00 00"></label>
+      <label class="field">Contact<input type="tel" id="fp-contact" placeholder="77 000 00 00"></label><label class="field">Nombre de visites (par mois)<input type="number" min="1" id="fp-nb" placeholder="Ex : 12"></label>
     </div>
-    <div class="checkbox-row" style="margin-top:10px;"><input type="checkbox" id="fp-vitrine"><label for="fp-vitrine">Point de vente équipé (ou à équiper) d'une vitrine</label></div>
+    <div class="field" style="margin-top:8px;">Jours de visite<div class="checklist-grid" id="fp-jours"></div></div><div class="checkbox-row" style="margin-top:10px;"><input type="checkbox" id="fp-vitrine"><label for="fp-vitrine">Point de vente équipé (ou à équiper) d'une vitrine</label></div>
     <div class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="fp-congel"><label for="fp-congel">Point de vente équipé (ou à équiper) d'un congélateur</label></div>
     <div id="fp-congel-cap" style="display:none;margin-top:6px;max-width:220px;">
       <label class="field">Capacité du congélateur<select id="fp-congel-capacite">${CAPACITES_CONGELATEUR.map(cap=>`<option value="${cap}" ${cap===300?'selected':''}>${cap}L</option>`).join('')}</select></label>
@@ -3245,7 +3245,7 @@ function renderSansProspect(box, content, user){
     <button class="btn primary" id="fp-submit" style="margin-top:16px;width:100%;justify-content:center;">${icon('userplus')} Transmettre ce prospect</button>
   `;
   const gps = wireGpsCapture(box, '#fp-gps-btn', '#fp-gps');
-  const fpCongelCb = box.querySelector('#fp-congel'); const fpCongelCapBox = box.querySelector('#fp-congel-cap');
+  const fpCongelCb = box.querySelector('#fp-congel'); const fpCongelCapBox = box.querySelector('#fp-congel-cap'); const fpJoursSet = new Set(); const fpJoursBox = box.querySelector('#fp-jours'); JOURS_FR.forEach(j=>{ const it=document.createElement('div'); it.className='checklist-item'; it.textContent=j; it.addEventListener('click', ()=>{ if(fpJoursSet.has(j)){fpJoursSet.delete(j);it.classList.remove('on');} else {fpJoursSet.add(j);it.classList.add('on');} }); fpJoursBox.appendChild(it); });
   fpCongelCb.addEventListener('change', ()=>{ fpCongelCapBox.style.display = fpCongelCb.checked ? '' : 'none'; });
   const zoneSel = box.querySelector('#fp-zone');
   function updateResponsable(){
@@ -3260,7 +3260,7 @@ function renderSansProspect(box, content, user){
     if(!APP.db) return;
     const nom = box.querySelector('#fp-nom').value.trim();
     if(!nom){ toast('Le nom du commerce est requis.', 'warning'); return; }
-    const zone = zoneSel.value; if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!box.querySelector('#fp-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!box.querySelector('#fp-contact').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; }
+    const zone = zoneSel.value; if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!box.querySelector('#fp-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!box.querySelector('#fp-contact').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; } const fpNbVal = Number(box.querySelector('#fp-nb').value)||0; if(!fpNbVal){ toast('Le nombre de visites mensuelles est requis.', 'warning'); return; } if(!fpJoursSet.size){ toast('Sélectionnez au moins un jour de visite.', 'warning'); return; }
     const secteur = secteurForZone(zone);
     const responsable = responsibleCommercialForZone(zone);
     if(!confirmNoDoublon(nom)) return;
@@ -3273,7 +3273,7 @@ function renderSansProspect(box, content, user){
       congelateurs: box.querySelector('#fp-congel').checked ? [Number(box.querySelector('#fp-congel-capacite').value)] : [],
       aFrigo: box.querySelector('#fp-vitrine').checked || box.querySelector('#fp-congel').checked,
       commercialId: responsable ? responsable.id : null, commercialIds: responsable ? [responsable.id] : [],
-      nombreVisites:0, joursVisite: [], objectifMensuel: 150000, statut:'prospect', dateCreation: todayISO(), creePar: user.id,
+      nombreVisites: fpNbVal, joursVisite: [...fpJoursSet], objectifMensuel: 150000, statut:'prospect', dateCreation: todayISO(), creePar: user.id,
       origineProspection:'superviseur', superviseurId: user.id,
       lat: gps.value ? gps.value.lat : fallback[0], lng: gps.value ? gps.value.lng : fallback[1],
     };
@@ -4332,9 +4332,9 @@ function renderTourneeProspecter(body, user){
         <label class="field">Nom du commerce<input type="text" id="tp-nom" placeholder="Ex : Boutique Diallo"></label>
         <label class="field">Zone (quartier)<select id="tp-zone">${zones.map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</select></label>
         <label class="field">Adresse / repère<input type="text" id="tp-adresse" placeholder="Ex : près du marché"></label>
-        <label class="field">Téléphone<input type="tel" id="tp-tel" placeholder="77 000 00 00"></label>
+        <label class="field">Téléphone<input type="tel" id="tp-tel" placeholder="77 000 00 00"></label><label class="field">Nombre de visites (par mois)<input type="number" min="1" id="tp-nb" placeholder="Ex : 12"></label>
       </div>
-      <div class="checkbox-row" style="margin-top:8px;"><input type="checkbox" id="tp-vitrine"><label for="tp-vitrine">Équipé (ou à équiper) d'une vitrine</label></div>
+      <div class="field" style="margin-top:8px;">Jours de visite<div class="checklist-grid" id="tp-jours"></div></div><div class="checkbox-row" style="margin-top:8px;"><input type="checkbox" id="tp-vitrine"><label for="tp-vitrine">Équipé (ou à équiper) d'une vitrine</label></div>
       <div class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="tp-congel"><label for="tp-congel">Équipé (ou à équiper) d'un congélateur</label></div>
       <div id="tp-congel-cap" style="display:none;margin-top:6px;max-width:220px;">
         <label class="field">Capacité du congélateur<select id="tp-congel-capacite">${CAPACITES_CONGELATEUR.map(cap=>`<option value="${cap}" ${cap===300?'selected':''}>${cap}L</option>`).join('')}</select></label>
@@ -4346,13 +4346,13 @@ function renderTourneeProspecter(body, user){
     </div>
   `;
   const gps = wireGpsCapture(body, '#tp-gps-btn', '#tp-gps');
-  const tpCongelCb = body.querySelector('#tp-congel'); const tpCongelCapBox = body.querySelector('#tp-congel-cap');
+  const tpCongelCb = body.querySelector('#tp-congel'); const tpCongelCapBox = body.querySelector('#tp-congel-cap'); const tpJoursSet = new Set(); const tpJoursBox = body.querySelector('#tp-jours'); JOURS_FR.forEach(j=>{ const it=document.createElement('div'); it.className='checklist-item'; it.textContent=j; it.addEventListener('click', ()=>{ if(tpJoursSet.has(j)){tpJoursSet.delete(j);it.classList.remove('on');} else {tpJoursSet.add(j);it.classList.add('on');} }); tpJoursBox.appendChild(it); });
   tpCongelCb.addEventListener('change', ()=>{ tpCongelCapBox.style.display = tpCongelCb.checked ? '' : 'none'; });
   body.querySelector('#tp-submit').addEventListener('click', async ()=>{
     if(!APP.db) return;
     const nom = body.querySelector('#tp-nom').value.trim();
     if(!nom){ toast('Le nom du commerce est requis.', 'warning'); return; }
-    const zone = body.querySelector('#tp-zone').value; if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!body.querySelector('#tp-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!body.querySelector('#tp-tel').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; }
+    const zone = body.querySelector('#tp-zone').value; if(!zone){ toast('Choisissez une zone.', 'warning'); return; } if(!body.querySelector('#tp-adresse').value.trim()){ toast("L'adresse / repère est requise.", 'warning'); return; } if(!body.querySelector('#tp-tel').value.trim()){ toast('Le téléphone est requis.', 'warning'); return; } const tpNbVal = Number(body.querySelector('#tp-nb').value)||0; if(!tpNbVal){ toast('Le nombre de visites mensuelles est requis.', 'warning'); return; } if(!tpJoursSet.size){ toast('Sélectionnez au moins un jour de visite.', 'warning'); return; }
     const secteur = user.secteur;
     const fallback = SECTEUR_FALLBACK_COORD[secteur] || [DAKAR_COORD.lat, DAKAR_COORD.lng];
     if(!confirmNoDoublon(nom)) return;
@@ -4363,7 +4363,7 @@ function renderTourneeProspecter(body, user){
       vitrine: body.querySelector('#tp-vitrine').checked,
       congelateurs: body.querySelector('#tp-congel').checked ? [Number(body.querySelector('#tp-congel-capacite').value)] : [],
       aFrigo: body.querySelector('#tp-vitrine').checked || body.querySelector('#tp-congel').checked,
-      joursVisite: [], nombreVisites: null, objectifMensuel: 150000,
+      joursVisite: [...tpJoursSet], nombreVisites: tpNbVal, objectifMensuel: 150000,
       commercialId: user.id, commercialIds: [user.id], statut:'prospect', origineProspection:'terrain',
       notesProspection: body.querySelector('#tp-notes').value.trim(),
       dateCreation: todayISO(), creePar: user.id,

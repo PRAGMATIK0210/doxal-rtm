@@ -1065,7 +1065,7 @@ async function boot(){
     return;
   }
   try{
-    const sb = supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const sb = supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
     APP.sb = sb;
     APP.db = makeSupabaseDbShim(sb);
   }catch(e){ APP.db = null; }
@@ -1078,7 +1078,7 @@ async function boot(){
   // doivent être ressaisis. On nettoie aussi une éventuelle ancienne session mémorisée (versions
   // précédentes de l'application) pour qu'elle ne reconnecte plus personne automatiquement.
   clearSession();
-  window.addEventListener('hashchange', ()=>{ APP.route = location.hash || null; render(); });
+  window.addEventListener('hashchange', ()=>{ APP.route = location.hash || null; render(); }); let modalBackSuppress = false; window.addEventListener('popstate', ()=>{ const backdrops = document.querySelectorAll('.modal-backdrop'); if(backdrops.length){ modalBackSuppress = true; backdrops[backdrops.length-1].remove(); setTimeout(()=>{ modalBackSuppress = false; }, 0); } }); new MutationObserver(function(muts){ muts.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1 && n.classList && n.classList.contains('modal-backdrop')) history.pushState({modal:true}, '', location.href); }); m.removedNodes.forEach(function(n){ if(!modalBackSuppress && n.nodeType===1 && n.classList && n.classList.contains('modal-backdrop')) history.back(); }); }); }).observe(document.body, {childList:true});
   scheduleRender();
 }
 function saveSession(id){ /* Session volontairement non mémorisée : connexion requise à chaque ouverture. */ }
@@ -3479,7 +3479,7 @@ function readAndCompressImage(file, maxDim, quality){
         };
         img.onerror = ()=>finish(rawDataUrl);
         img.src = rawDataUrl;
-        setTimeout(()=>finish(rawDataUrl), 1500);
+        setTimeout(()=>finish(rawDataUrl), 8000);
       }catch(e){ finish(rawDataUrl); }
     };
     reader.onerror = ()=>resolve(null);

@@ -2179,7 +2179,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
 
   backdrop.innerHTML = `<div class="modal">
     <div class="modal-head">
-      <div><h3>${escapeHtml(c.nom)} ${statutPillHtml}</h3><p class="page-sub">${escapeHtml(c.zone||c.secteur||'Zone non renseignée')} · ${escapeHtml(c.adresse||'')} · ${escapeHtml(c.telephone||'—')}</p></div>
+      <div><h3>${escapeHtml(c.nom)} ${statutPillHtml}</h3><p class="page-sub">${escapeHtml(c.zone||c.secteur||'Zone non renseignée')} · ${escapeHtml(c.adresse||'')} · ${escapeHtml(c.telephone||'—')}</p>${(c.lat!=null && c.lng!=null) ? `<button class="btn ghost sm" id="directions-btn" style="margin-top:6px;">${icon('pin')} Itinéraire vers ce client</button>` : ''}</div>
       <button class="modal-close" data-close>${icon('x')}</button>
     </div>
 
@@ -2293,7 +2293,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
   </div>`;
   document.body.appendChild(backdrop);
   backdrop.querySelector('[data-close]').addEventListener('click', ()=>backdrop.remove());
-  const toggleQrBtn = backdrop.querySelector('#toggle-qr');
+  const toggleQrBtn = backdrop.querySelector('#toggle-qr'); const directionsBtn = backdrop.querySelector('#directions-btn'); if(directionsBtn) directionsBtn.addEventListener('click', ()=>{ window.open('https://www.google.com/maps/dir/?api=1&destination='+c.lat+','+c.lng, '_blank'); });
   if(toggleQrBtn) toggleQrBtn.addEventListener('click', async ()=>{
     const qrBox = backdrop.querySelector('#qr-box');
     const opening = qrBox.style.display === 'none';
@@ -3537,7 +3537,7 @@ function openClientPickerModal({title, hint, clients, onSelect}){
   renderList();
 }
 
-function renderPricing(content, user){
+function openNearbyClientsModal(clients, user){ const backdrop = document.createElement('div'); backdrop.className='modal-backdrop'; backdrop.addEventListener('click', e=>{ if(e.target===backdrop) backdrop.remove(); }); backdrop.innerHTML = `<div class="modal" style="max-width:520px;"><div class="modal-head"><h3>${icon('pin')} Retrouver le client</h3><button class="modal-close" data-close>${icon('x')}</button></div><div class="helptext" style="margin-bottom:8px;">Cherche, parmi les clients que vous voyez déjà, ceux les plus proches de votre position actuelle.</div><div id="nearby-box"><div class="helptext">Localisation en cours…</div></div></div>`; document.body.appendChild(backdrop); backdrop.querySelector('[data-close]').addEventListener('click', ()=>backdrop.remove()); const box = backdrop.querySelector('#nearby-box'); function fmtDist(d){ return d<1000 ? Math.round(d)+' m' : (d/1000).toFixed(1).replace('.',',')+' km'; } function locate(){ box.innerHTML = `<div class="helptext">Localisation en cours…</div>`; getPositionWithFallback(pos=>{ const here = {lat: pos.coords.latitude, lng: pos.coords.longitude}; const withDist = clients.filter(c=> c.lat!=null && c.lng!=null).map(c=> ({c, d: haversineM(here.lat, here.lng, c.lat, c.lng)})).sort((a,b)=> a.d-b.d).slice(0, 20); if(!withDist.length){ box.innerHTML = `<div class="empty-state">Aucun client avec une position enregistrée.</div>`; return; } box.innerHTML = `<div class="helptext" style="margin-bottom:8px;">Clients les plus proches de votre position actuelle :</div>` + withDist.map(function(o){ const c=o.c, d=o.d; return `<div data-pick="${c.id}" style="padding:10px 8px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;"><span><b>${escapeHtml(c.nom)}</b>${c.zone?' — '+escapeHtml(c.zone):(c.secteur?' — '+escapeHtml(c.secteur):'')}</span><span class="status-pill muted">${fmtDist(d)}</span></div>`; }).join(''); box.querySelectorAll('[data-pick]').forEach(function(row){ row.addEventListener('click', ()=>{ const c = clients.find(function(x){ return x.id===row.getAttribute('data-pick'); }); backdrop.remove(); if(c) openClientModal(c.id, user); }); }); }, function(err){ box.innerHTML = `<div class="empty-state">Position indisponible : ${escapeHtml(err.message||'refusée')}</div><button class="btn sm" id="nearby-retry" style="margin-top:8px;">${icon('pin')} Réessayer</button>`; const retryBtn = box.querySelector('#nearby-retry'); if(retryBtn) retryBtn.addEventListener('click', locate); }); } locate(); } function renderPricing(content, user){
   content.innerHTML = `
     ${demoBannerHTML()}
     <div class="page-head"><div><h1>Pricing marché</h1><p class="page-sub">Prenez en photo un produit (le vôtre ou celui d'un concurrent), et notez le prix observé et le fournisseur / point de vente.</p></div></div>
@@ -4387,7 +4387,7 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
     ${demoBannerHTML()}
     <div class="page-head"><div><h1>Base de données clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente${isCommercial?' dans votre portefeuille':''}</p></div>${(decrochageCount||dormantCount) ? `<div class="banner" style="width:100%;order:2;margin-top:4px;">⚠ ${decrochageCount} client${decrochageCount>1?'s':''} en décrochage (14 à 29 jours sans passage) et ${dormantCount} dormant${dormantCount>1?'s':''} (30 jours et plus, ou jamais visité) — utilisez le filtre « Activité » ci-dessous pour les voir.</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${canScanLookup ? `<button class="btn primary" id="go-scan-lookup">${icon('camera')} Scanner un client</button>` : ''}
+        ${canScanLookup ? `<button class="btn primary" id="go-scan-lookup">${icon('camera')} Scanner un client</button>` : ''}<button class="btn" id="find-nearby-btn">${icon('pin')} Retrouver le client</button>
         ${isAdv ? `<button class="btn" id="clients-qr-pdf">${icon('camera')} Feuille de QR codes</button>` : ''}
       </div>
     </div>
@@ -4411,7 +4411,7 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
     </table></div></div>
   `;
   wireDemoBanner(content);
-  const goScanLookup = content.querySelector('#go-scan-lookup');
+  const goScanLookup = content.querySelector('#go-scan-lookup'); const findNearbyBtn = content.querySelector('#find-nearby-btn'); if(findNearbyBtn) findNearbyBtn.addEventListener('click', ()=> openNearbyClientsModal(list, user));
   if(goScanLookup) goScanLookup.addEventListener('click', ()=>{
     openQrScanner({
       title: 'Scanner le QR code du client',

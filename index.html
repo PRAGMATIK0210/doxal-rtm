@@ -4274,6 +4274,8 @@ function renderTourneeAujourdhui(body, user){
   let visitedCount = 0, soldCount = 0;
   todays.forEach(c=>{ const v = visiteToday(c.id, user.id); if(v){ visitedCount++; if(v.statut==='vendu') soldCount++; } });
 
+  const remaining = todays.filter(c=> !visiteToday(c.id, user.id));
+
   body.innerHTML = `
     <div class="kpi-grid">
       <div class="kpi-tile"><div class="kpi-label">Planifiés aujourd'hui</div><div class="kpi-value">${todays.length}</div></div>
@@ -4288,6 +4290,10 @@ function renderTourneeAujourdhui(body, user){
     ${aValider.length ? `<div class="card" style="border-color:var(--accent-soft-border);background:var(--accent-soft);">
       <div class="card-title" style="margin-bottom:8px;">⏳ Ventes en attente de création du compte par l'ADV (${aValider.length})</div>
       <div id="avalider-list"></div>
+    </div>` : ''}
+    ${remaining.length>1 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button class="btn ghost sm" id="optimize-route-btn">${icon('route')} Optimiser ma tournée</button>
+      <button class="btn ghost sm" id="reset-route-btn" style="display:none;">${icon('refresh')} Revenir au tri par zone</button>
     </div>` : ''}
     <div id="zone-groups"></div>
     ${!todays.length ? `<div class="card empty-state">Aucun client planifié pour aujourd'hui (${today}). Consultez « Base de données clients » pour voir l'ensemble de votre portefeuille.</div>` : ''}
@@ -4315,11 +4321,75 @@ function renderTourneeAujourdhui(body, user){
     });
   }
   const zg = body.querySelector('#zone-groups');
-  Object.keys(byZone).sort().forEach(zone=>{
+  function fmtDistRoute(d){ return d<1000 ? Math.round(d)+' m' : (d/1000).toFixed(1).replace('.',',')+' km'; }
+  function renderByZone(){
+    zg.innerHTML = '';
+    Object.keys(byZone).sort().forEach(zone=>{
+      const wrap = document.createElement('div'); wrap.className='zone-group';
+      wrap.innerHTML = `<div class="zone-title"><span style="width:8px;height:8px;border-radius:50%;background:${clientPrimaryZoneColor(secteurForZone(zone)||zone)};display:inline-block;"></span>${escapeHtml(zone)}<span class="zone-count">${byZone[zone].length}</span></div>`;
+      byZone[zone].forEach(c=>wrap.appendChild(clientRowNode(c, user)));
+      zg.appendChild(wrap);
+    });
+  }
+  function renderOptimized(ordered, unplaced, totalM){
+    zg.innerHTML = '';
     const wrap = document.createElement('div'); wrap.className='zone-group';
-    wrap.innerHTML = `<div class="zone-title"><span style="width:8px;height:8px;border-radius:50%;background:${clientPrimaryZoneColor(secteurForZone(zone)||zone)};display:inline-block;"></span>${escapeHtml(zone)}<span class="zone-count">${byZone[zone].length}</span></div>`;
-    byZone[zone].forEach(c=>wrap.appendChild(clientRowNode(c, user)));
+    const head = document.createElement('div');
+    head.innerHTML = `<div class="zone-title"><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;"></span>Itinéraire optimisé<span class="zone-count">${ordered.length}</span></div><div class="helptext" style="margin:-4px 0 10px;">Distance totale estimée à vol d'oiseau : ${fmtDistRoute(totalM)}. L'ordre suit la distance la plus courte entre chaque étape — pas nécessairement le trajet routier réel.</div>`;
+    wrap.appendChild(head);
+    ordered.forEach((c, i)=>{
+      const row = clientRowNode(c, user);
+      const badge = document.createElement('div');
+      badge.style.cssText = 'flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;';
+      badge.textContent = i+1;
+      row.insertBefore(badge, row.firstChild);
+      wrap.appendChild(row);
+    });
     zg.appendChild(wrap);
+    if(unplaced.length){
+      const wrap2 = document.createElement('div'); wrap2.className='zone-group';
+      wrap2.innerHTML = `<div class="zone-title">Position GPS non renseignée<span class="zone-count">${unplaced.length}</span></div>`;
+      unplaced.forEach(c=>wrap2.appendChild(clientRowNode(c, user)));
+      zg.appendChild(wrap2);
+    }
+  }
+  renderByZone();
+  const optBtn = body.querySelector('#optimize-route-btn');
+  const resetBtn = body.querySelector('#reset-route-btn');
+  if(optBtn){
+    const optBtnOriginalHTML = optBtn.innerHTML;
+    optBtn.addEventListener('click', ()=>{
+      const withGps = remaining.filter(c=> c.lat!=null && c.lng!=null);
+      const withoutGps = remaining.filter(c=> c.lat==null || c.lng==null);
+      if(withGps.length<2){ toast("Pas assez de clients restants avec une position GPS enregistrée pour optimiser l'itinéraire.", 'warning'); return; }
+      optBtn.disabled = true; optBtn.innerHTML = 'Localisation en cours…';
+      getPositionWithFallback(pos=>{
+        optBtn.disabled = false; optBtn.innerHTML = optBtnOriginalHTML;
+        let here = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+        const pool = withGps.slice();
+        const ordered = [];
+        let totalM = 0;
+        while(pool.length){
+          let bestIdx = 0, bestD = Infinity;
+          pool.forEach((c, idx)=>{ const d = haversineM(here.lat, here.lng, c.lat, c.lng); if(d<bestD){ bestD=d; bestIdx=idx; } });
+          const next = pool.splice(bestIdx,1)[0];
+          totalM += bestD;
+          ordered.push(next);
+          here = {lat: next.lat, lng: next.lng};
+        }
+        renderOptimized(ordered, withoutGps, totalM);
+        resetBtn.style.display = '';
+        optBtn.style.display = 'none';
+      }, err=>{
+        optBtn.disabled = false; optBtn.innerHTML = optBtnOriginalHTML;
+        toast('Position indisponible : ' + (err.message||'refusée'), 'critical');
+      });
+    });
+  }
+  if(resetBtn) resetBtn.addEventListener('click', ()=>{
+    renderByZone();
+    resetBtn.style.display = 'none';
+    if(optBtn) optBtn.style.display = '';
   });
 }
 

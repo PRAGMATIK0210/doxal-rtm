@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script>(function(){try{var t=localStorage.getItem('doxal-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Mode plein écran (sans barre d'adresse) une fois l'application "ajoutée à l'écran d'accueil" sur mobile.
      Manifeste PWA statique (fichier manifest.json séparé, avec un "id" et un scope en chemin absolu
@@ -470,7 +470,7 @@ function qrUrlForClient(clientId){
 function printQrImage(dataUrl, nom, initiales){
   const w = window.open('', '_blank', 'width=420,height=560');
   if(!w){ toast("Impossible d'ouvrir la fenêtre d'impression (bloquée par le navigateur).", 'warning'); return; }
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR code — ${escapeHtml(nom||'')}</title>
+  w.document.write(`<!doctype html><html><head><meta charset="UTF-8"><script>(function(){try{var t=localStorage.getItem('doxal-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script><title>QR code — ${escapeHtml(nom||'')}</title>
     <style>body{font-family:sans-serif;text-align:center;padding:30px;} img{width:260px;height:260px;display:block;margin:0 auto 14px;} h2{margin:0 0 14px;} p{color:#666;margin:0;}</style>
     </head><body>
     <h2>${escapeHtml(nom||'')}</h2>
@@ -503,7 +503,7 @@ function printComptesAValiderPDF(list){
       <div class="fiche-row"><span class="fiche-label">En attente depuis</span><span class="fiche-value">${c.venteEnAttenteDate?fmtDateFR(c.venteEnAttenteDate):'—'}</span></div><div class="fiche-box"><div class="fiche-box-label">Numéro de compte client</div><div class="fiche-box-blank"></div></div>
     </div>`;
   }).join('');
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Fiches — Comptes à créer</title>
+  w.document.write(`<!doctype html><html><head><meta charset="UTF-8"><script>(function(){try{var t=localStorage.getItem('doxal-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script><title>Fiches — Comptes à créer</title>
     <style>
       body{font-family:sans-serif;color:#111;margin:0;padding:0;}
       .fiche{padding:40px;box-sizing:border-box;min-height:100vh;}
@@ -1280,7 +1280,7 @@ function defaultRoute(user){
   if(user.role==='adv') return '#/comptes';
   return '#/tournee';
 }
-function setRoute(route){ location.hash = route; APP.route = route; render(); }
+function getTheme(){try{return localStorage.getItem('doxal-theme');}catch(e){return null;}}function applyTheme(theme){if(theme==='light'||theme==='dark'){document.documentElement.setAttribute('data-theme',theme);try{localStorage.setItem('doxal-theme',theme);}catch(e){}}else{document.documentElement.removeAttribute('data-theme');try{localStorage.removeItem('doxal-theme');}catch(e){}}}function isDarkActive(){var stored=getTheme();if(stored==='dark')return true;if(stored==='light')return false;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;}function toggleTheme(){applyTheme(isDarkActive()?'light':'dark');}function setRoute(route){ location.hash = route; APP.route = route; render(); }
 
 function resolveCurrentUser(){
   if(APP.currentUser && !APP.currentUser.role){
@@ -1441,7 +1441,7 @@ const ICONS = {
   camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/>',
   tag: '<path d="M20 12.5 12.5 20a1.5 1.5 0 0 1-2.1 0L4 13.6a1.5 1.5 0 0 1 0-2.1L11.5 4H19a1 1 0 0 1 1 1v7.5Z"/><circle cx="15.5" cy="8.5" r="1.3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  trash: '<path d="M4 7h16M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3m2 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7h12Z"/><path d="M10 11v6M14 11v6"/>',
+  trash: '<path d="M4 7h16M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3m2 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7h12Z"/><path d="M10 11v6M14 11v6"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
 };
 function icon(name, cls){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls||''}">${ICONS[name]||''}</svg>`; }
 
@@ -1543,7 +1543,7 @@ function renderShellHTML(user){
           <div class="topbar-title">${PAGE_TITLES[APP.route] || ''}</div>
         </div>
         <div class="topbar-right">
-          <div class="sync-label">${OfflineQueue.count() ? `<span class="sync-dot" style="background:var(--warning)"></span>${OfflineQueue.count()} en attente — hors ligne` : `<span class="sync-dot"></span>Synchronisé en temps réel`}</div>
+          <button class="icon-btn" id="theme-toggle-btn" title="${isDarkActive() ? 'Passer en mode clair' : 'Passer en mode sombre'}" aria-label="Changer l'apparence">${icon(isDarkActive() ? 'sun' : 'moon')}</button><div class="sync-label">${OfflineQueue.count() ? `<span class="sync-dot" style="background:var(--warning)"></span>${OfflineQueue.count()} en attente — hors ligne` : `<span class="sync-dot"></span>Synchronisé en temps réel`}</div>
           <button class="profile-chip" id="profile-switch"><div class="avatar">${initials(user.nom)}</div><span>${escapeHtml(user.nom)}</span>${icon('logout')}</button>
         </div>
       </div>
@@ -1563,7 +1563,7 @@ function wireShell(user){
   if(backdrop) backdrop.addEventListener('click', closeSidebar);
   document.querySelectorAll('[data-nav]').forEach(n=>n.addEventListener('click', ()=>{ closeSidebar(); setRoute(n.getAttribute('data-nav')); }));
   const sw = document.getElementById('profile-switch');
-  if(sw) sw.addEventListener('click', ()=>{ clearSession(); setRoute('#/login'); });
+  if(sw) sw.addEventListener('click', ()=>{ clearSession(); setRoute('#/login'); }); const themeBtn=document.getElementById('theme-toggle-btn'); if(themeBtn) themeBtn.addEventListener('click', ()=>{ toggleTheme(); render(); });
   const updateBtn = document.getElementById('app-update-btn');
   if(updateBtn) updateBtn.addEventListener('click', forceAppUpdate);
   const offlineBadge = document.getElementById('offline-queue-badge');
@@ -4691,7 +4691,7 @@ function renderClientsFrigo(content, user){ let currentFFRows = [];
   apply();
 }
 
-function printClientsFrigoListe(rows, opts){ if(!rows || !rows.length){ toast('Aucun client à imprimer.', 'warning'); return; } const w = window.open('', '_blank', 'width=900,height=1000'); if(!w){ toast("Impossible d'ouvrir la fenêtre d'impression (bloquée par le navigateur).", 'warning'); return; } const isCommercial = opts.isCommercial; const titreCommercial = isCommercial ? (opts.userNom||'') : (opts.comName || 'Tous les commerciaux'); const moisLabel = monthLabelFR(todayDate()); const caTotal = rows.reduce((s,r)=>s+r.realise,0); const atteints = rows.filter(r=>r.pct>=100).length; const pctMoy = rows.length ? Math.round(rows.reduce((s,r)=>s+r.pct,0)/rows.length) : 0; function equipLabel(c){ const parts=[]; if(c.vitrine) parts.push('Vitrine'); (c.congelateurs||[]).forEach(cap=>parts.push('Congélateur '+cap+'L')); return parts.join(' + ')||'—'; } const rowsHTML = rows.map(r=>{ const c=r.c; return `<tr><td>${escapeHtml(c.nom||'')}</td><td>${escapeHtml(c.secteur||'—')}</td><td>${escapeHtml(c.zone||'—')}</td><td>${escapeHtml(equipLabel(c))}</td>${!isCommercial?`<td>${escapeHtml(clientCommerciauxNoms(c)||'—')}</td>`:''}<td class="num">${fmtNum(r.objectif)}</td><td class="num">${fmtNum(r.realise)}</td><td class="num">${r.pct}%</td><td>${lastVisitDate(c.id)?fmtDateFR(lastVisitDate(c.id)):'jamais'}</td></tr>`; }).join(''); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Clients frigo — ${escapeHtml(titreCommercial)}</title><style>body{font-family:sans-serif;color:#111;margin:0;padding:28px;}h1{font-size:19px;margin:0 0 4px;}p.sub{color:#666;margin:0 0 18px;font-size:13px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}th{background:#f3f3f3;}td.num{text-align:right;}.kpis{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;}.kpi{border:1px solid #ddd;border-radius:6px;padding:8px 14px;}.kpi b{display:block;font-size:16px;}.kpi span{font-size:11px;color:#666;text-transform:uppercase;}@media print{a{display:none;}}</style></head><body><h1>DOXAL — Clients avec frigo</h1><p class="sub">${escapeHtml(titreCommercial)} · ${escapeHtml(moisLabel)} · Généré le ${fmtDateFR(todayISO())}</p><div class="kpis"><div class="kpi"><b>${rows.length}</b><span>Clients</span></div><div class="kpi"><b>${fmtNum(caTotal)}</b><span>CA réalisé (FCFA)</span></div><div class="kpi"><b>${pctMoy}%</b><span>Objectif atteint (moy.)</span></div><div class="kpi"><b>${atteints}/${rows.length}</b><span>Objectifs atteints</span></div></div><table><thead><tr><th>Client</th><th>Secteur</th><th>Zone</th><th>Équipement</th>${!isCommercial?'<th>Commercial</th>':''}<th>Objectif</th><th>Réalisé (mois)</th><th>Progression</th><th>Dernière visite</th></tr></thead><tbody>${rowsHTML}</tbody></table><script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script></body></html>`); w.document.close(); } function renderComptesAValider(content, user){ const pendingAllForFilters = visibleClients().filter(c=>c.statut==='a_valider'); const comptesCommercialMap = new Map(); pendingAllForFilters.forEach(c=> clientCommerciaux(c).forEach(id=>{ const p = APP.profils.get(id); if(p) comptesCommercialMap.set(id, p.nom); })); const comptesCommercialOptions = [...comptesCommercialMap.entries()].sort((a,b)=> a[1]<b[1]?-1:1).map(([id,nom])=>`<option value="${id}">${escapeHtml(nom)}</option>`).join('');
+function printClientsFrigoListe(rows, opts){ if(!rows || !rows.length){ toast('Aucun client à imprimer.', 'warning'); return; } const w = window.open('', '_blank', 'width=900,height=1000'); if(!w){ toast("Impossible d'ouvrir la fenêtre d'impression (bloquée par le navigateur).", 'warning'); return; } const isCommercial = opts.isCommercial; const titreCommercial = isCommercial ? (opts.userNom||'') : (opts.comName || 'Tous les commerciaux'); const moisLabel = monthLabelFR(todayDate()); const caTotal = rows.reduce((s,r)=>s+r.realise,0); const atteints = rows.filter(r=>r.pct>=100).length; const pctMoy = rows.length ? Math.round(rows.reduce((s,r)=>s+r.pct,0)/rows.length) : 0; function equipLabel(c){ const parts=[]; if(c.vitrine) parts.push('Vitrine'); (c.congelateurs||[]).forEach(cap=>parts.push('Congélateur '+cap+'L')); return parts.join(' + ')||'—'; } const rowsHTML = rows.map(r=>{ const c=r.c; return `<tr><td>${escapeHtml(c.nom||'')}</td><td>${escapeHtml(c.secteur||'—')}</td><td>${escapeHtml(c.zone||'—')}</td><td>${escapeHtml(equipLabel(c))}</td>${!isCommercial?`<td>${escapeHtml(clientCommerciauxNoms(c)||'—')}</td>`:''}<td class="num">${fmtNum(r.objectif)}</td><td class="num">${fmtNum(r.realise)}</td><td class="num">${r.pct}%</td><td>${lastVisitDate(c.id)?fmtDateFR(lastVisitDate(c.id)):'jamais'}</td></tr>`; }).join(''); w.document.write(`<!doctype html><html><head><meta charset="UTF-8"><script>(function(){try{var t=localStorage.getItem('doxal-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();</script><title>Clients frigo — ${escapeHtml(titreCommercial)}</title><style>body{font-family:sans-serif;color:#111;margin:0;padding:28px;}h1{font-size:19px;margin:0 0 4px;}p.sub{color:#666;margin:0 0 18px;font-size:13px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}th{background:#f3f3f3;}td.num{text-align:right;}.kpis{display:flex;gap:18px;margin-bottom:16px;flex-wrap:wrap;}.kpi{border:1px solid #ddd;border-radius:6px;padding:8px 14px;}.kpi b{display:block;font-size:16px;}.kpi span{font-size:11px;color:#666;text-transform:uppercase;}@media print{a{display:none;}}</style></head><body><h1>DOXAL — Clients avec frigo</h1><p class="sub">${escapeHtml(titreCommercial)} · ${escapeHtml(moisLabel)} · Généré le ${fmtDateFR(todayISO())}</p><div class="kpis"><div class="kpi"><b>${rows.length}</b><span>Clients</span></div><div class="kpi"><b>${fmtNum(caTotal)}</b><span>CA réalisé (FCFA)</span></div><div class="kpi"><b>${pctMoy}%</b><span>Objectif atteint (moy.)</span></div><div class="kpi"><b>${atteints}/${rows.length}</b><span>Objectifs atteints</span></div></div><table><thead><tr><th>Client</th><th>Secteur</th><th>Zone</th><th>Équipement</th>${!isCommercial?'<th>Commercial</th>':''}<th>Objectif</th><th>Réalisé (mois)</th><th>Progression</th><th>Dernière visite</th></tr></thead><tbody>${rowsHTML}</tbody></table><script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script></body></html>`); w.document.close(); } function renderComptesAValider(content, user){ const pendingAllForFilters = visibleClients().filter(c=>c.statut==='a_valider'); const comptesCommercialMap = new Map(); pendingAllForFilters.forEach(c=> clientCommerciaux(c).forEach(id=>{ const p = APP.profils.get(id); if(p) comptesCommercialMap.set(id, p.nom); })); const comptesCommercialOptions = [...comptesCommercialMap.entries()].sort((a,b)=> a[1]<b[1]?-1:1).map(([id,nom])=>`<option value="${id}">${escapeHtml(nom)}</option>`).join('');
   const isAdv = user.role==='adv';
   content.innerHTML = `
     ${demoBannerHTML()}

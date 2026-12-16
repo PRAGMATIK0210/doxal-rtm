@@ -7,7 +7,7 @@
      Manifeste PWA statique (fichier manifest.json séparé, avec un "id" et un scope en chemin absolu
      /doxal-rtm/) pour que l'application reste strictement distincte de toute autre appli hébergée
      sous pragmatik0210.github.io (ex. l'application de gestion de crédit), même en même origine. -->
-<meta name="theme-color" content="#2a78d6">
+<meta name="theme-color" content="#0b1640">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,51 +28,51 @@
 <style>
   :root{
     color-scheme: light;
-    --bg:#f9f9f7; --surface:#fcfcfb; --surface-2:#f2f1ed; --surface-3:#eae9e2;
-    --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
-    --border:rgba(11,11,11,0.10); --border-strong:rgba(11,11,11,0.16);
-    --grid:#e1e0d9; --axis:#c3c2b7;
-    --accent:#2a78d6; --accent-ink:#ffffff; --accent-soft:#e6f0fc; --accent-soft-border:#c7dff8;
-    --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948;
-    --good:#0ca30c; --warning:#c98500; --serious:#ec835a; --critical:#d03b3b;
-    --good-soft:#e5f6e4; --good-border:#bfe6bc;
+    --bg:#f5f6f7; --surface:#ffffff; --surface-2:#eeeff2; --surface-3:#e2e3e9;
+    --text-primary:#0b1640; --text-secondary:#363f63; --text-muted:#737b96;
+    --border:rgba(11,22,64,0.10); --border-strong:rgba(11,22,64,0.18);
+    --grid:#e3e4e8; --axis:#babec9;
+    --accent:#0b1640; --accent-ink:#ffffff; --accent-soft:#e5e9fb; --accent-soft-border:#b1bef2;
+    --s1:#0b1640; --s2:#eb6834; --s3:#3ddc97; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948;
+    --good:#16794e; --warning:#c98500; --serious:#ec835a; --critical:#d03b3b;
+    --good-soft:#e5faf1; --good-border:#93ecc5;
     --critical-soft:#fbe8e7; --critical-border:#f3c2c0;
     --warning-soft:#fdf1da; --warning-border:#eecea0;
-    --muted-soft:#eeede8;
+    --muted-soft:#eeeff2;
     --radius:12px; --radius-sm:8px;
-    --shadow-modal: 0 12px 40px rgba(11,11,11,0.18), 0 2px 8px rgba(11,11,11,0.10);
+    --shadow-modal: 0 12px 40px rgba(11,22,64,0.18), 0 2px 8px rgba(11,22,64,0.10);
     --font-ui: 'Public Sans', system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, "SFMono-Regular", Menlo, monospace;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       color-scheme: dark;
-      --bg:#0d0d0d; --surface:#1a1a19; --surface-2:#202020; --surface-3:#262625;
-      --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+      --bg:#0a0e1a; --surface:#121729; --surface-2:#1a2036; --surface-3:#222a42;
+      --text-primary:#ffffff; --text-secondary:#aeb4cc; --text-muted:#7b8099;
       --border:rgba(255,255,255,0.12); --border-strong:rgba(255,255,255,0.20);
-      --grid:#2c2c2a; --axis:#383835;
-      --accent:#3987e5; --accent-ink:#ffffff; --accent-soft:#132844; --accent-soft-border:#1f4066;
-      --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#3fb63f; --s7:#9085e9; --s8:#e66767;
-      --good:#3fc43f; --warning:#e0a834; --serious:#ec835a; --critical:#e66767;
-      --good-soft:#123016; --good-border:#1e4a22;
+      --grid:#222a42; --axis:#3a4162;
+      --accent:#3ddc97; --accent-ink:#0b1640; --accent-soft:#0f2a22; --accent-soft-border:#1c5a41;
+      --s1:#3ddc97; --s2:#d95926; --s3:#6b85e8; --s4:#c98500; --s5:#d55181; --s6:#3fb63f; --s7:#9085e9; --s8:#e66767;
+      --good:#3ddc97; --warning:#e0a834; --serious:#ec835a; --critical:#e66767;
+      --good-soft:#0f3327; --good-border:#1c5a41;
       --critical-soft:#3a1717; --critical-border:#5c2424;
       --warning-soft:#332405; --warning-border:#5c4110;
-      --muted-soft:#232322;
+      --muted-soft:#1a2036;
     }
   }
   :root[data-theme="dark"]{
     color-scheme: dark;
-    --bg:#0d0d0d; --surface:#1a1a19; --surface-2:#202020; --surface-3:#262625;
-    --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+    --bg:#0a0e1a; --surface:#121729; --surface-2:#1a2036; --surface-3:#222a42;
+    --text-primary:#ffffff; --text-secondary:#aeb4cc; --text-muted:#7b8099;
     --border:rgba(255,255,255,0.12); --border-strong:rgba(255,255,255,0.20);
-    --grid:#2c2c2a; --axis:#383835;
-    --accent:#3987e5; --accent-ink:#ffffff; --accent-soft:#132844; --accent-soft-border:#1f4066;
-    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#3fb63f; --s7:#9085e9; --s8:#e66767;
-    --good:#3fc43f; --warning:#e0a834; --serious:#ec835a; --critical:#e66767;
-    --good-soft:#123016; --good-border:#1e4a22;
+    --grid:#222a42; --axis:#3a4162;
+    --accent:#3ddc97; --accent-ink:#0b1640; --accent-soft:#0f2a22; --accent-soft-border:#1c5a41;
+    --s1:#3ddc97; --s2:#d95926; --s3:#6b85e8; --s4:#c98500; --s5:#d55181; --s6:#3fb63f; --s7:#9085e9; --s8:#e66767;
+    --good:#3ddc97; --warning:#e0a834; --serious:#ec835a; --critical:#e66767;
+    --good-soft:#0f3327; --good-border:#1c5a41;
     --critical-soft:#3a1717; --critical-border:#5c2424;
     --warning-soft:#332405; --warning-border:#5c4110;
-    --muted-soft:#232322;
+    --muted-soft:#1a2036;
   }
 
   *{ box-sizing:border-box; }

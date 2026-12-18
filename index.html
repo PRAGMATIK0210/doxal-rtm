@@ -348,9 +348,13 @@ function makeSupabaseDbShim(sb){
       limit(n){ return buildQuery(name, Object.assign({}, opts, {limitN:n})); },
       onSnapshot(cb, errCb){
         let stopped = false;
+        let rows = [];
+        function emit(){
+          cb({ docs: rows.map(row=>({ id: row.id, data: () => (row.fields || {}) })) });
+        }
         async function fetchAndEmit(){
           if(stopped) return;
-          let rows = [];
+          let loaded = [];
           if(opts.limitN){
             let q = sb.from(name).select('id,fields');
             if(opts.orderField) q = q.order(opts.orderField, {ascending: opts.orderDir !== 'desc'});
@@ -358,7 +362,7 @@ function makeSupabaseDbShim(sb){
             const { data, error } = await q;
             if(stopped) return;
             if(error){ if(errCb) errCb(error); return; }
-            rows = data || [];
+            loaded = data || [];
           } else {
             // Pas de limite explicite : on charge tout, page par page, pour éviter la limite
             // par défaut de PostgREST (1000 lignes) qui tronquait silencieusement les
@@ -370,19 +374,37 @@ function makeSupabaseDbShim(sb){
               const { data, error } = await q;
               if(stopped) return;
               if(error){ if(errCb) errCb(error); return; }
-              rows = rows.concat(data || []);
+              loaded = loaded.concat(data || []);
               if(!data || data.length < PAGE) break;
               lastId = data.length ? data[data.length-1].id : lastId;
             }
           }
-          cb({ docs: rows.map(row=>({ id: row.id, data: () => (row.fields || {}) })) });
+          rows = loaded;
+          emit();
         }
         fetchAndEmit();
-        // Supabase Realtime livre des évènements ligne par ligne (insert/update/delete) ; par
-        // simplicité et robustesse on se contente de tout re-charger à chaque évènement plutôt que
-        // de recalculer l'état localement — largement suffisant à cette échelle (~25 comptes).
+        // Supabase Realtime livre les évènements ligne par ligne (insert/update/delete). Plutôt
+        // que de tout recharger à chaque évènement (ce qui multipliait l'egress par le nombre de
+        // sessions connectées à chaque vente ou mise à jour), on applique directement la ligne
+        // reçue à l'état déjà chargé localement : un évènement ne coûte alors que son propre poids
+        // réseau au lieu d'un rechargement complet de la collection pour tout le monde.
         const channel = sb.channel('rtm-'+name+'-'+Math.random().toString(36).slice(2))
-          .on('postgres_changes', {event:'*', schema:'public', table:name}, ()=>fetchAndEmit())
+          .on('postgres_changes', {event:'*', schema:'public', table:name}, (payload)=>{
+            if(stopped) return;
+            if(payload.eventType === 'DELETE'){
+              const delId = payload.old && payload.old.id;
+              if(delId == null){ fetchAndEmit(); return; }
+              rows = rows.filter(r=>r.id !== delId);
+              emit();
+              return;
+            }
+            const row = payload.new;
+            if(!row || row.id == null){ fetchAndEmit(); return; }
+            const i = rows.findIndex(r=>r.id === row.id);
+            if(i >= 0) rows[i] = row; else rows.push(row);
+            if(opts.limitN && rows.length > opts.limitN){ fetchAndEmit(); return; }
+            emit();
+          })
           .subscribe();
         const unsub = () => { stopped = true; sb.removeChannel(channel); }; unsub.refetch = fetchAndEmit; return unsub;
       }

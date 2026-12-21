@@ -4765,7 +4765,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
     ${demoBannerHTML()}
     <div class="page-head"><div><h1>Carte clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select><select id="filter-canal"><option value="">Canal : tous</option>${CANAUX.map(x=>`<option value="${x.v}">${x.l}</option>`).join('')}</select>
+        <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
         <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Clients actifs</option><option value="prospect">Prospects</option></select>
         <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select>
         <button class="btn" id="carte-export-kml">${icon('map')} Exporter vers Google Maps</button>
@@ -4778,7 +4778,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   `;
   wireDemoBanner(content);
   function apply(){
-    const sec = content.querySelector('#filter-secteur').value; const can = content.querySelector('#filter-canal').value;
+    const sec = content.querySelector('#filter-secteur').value;
     const s = content.querySelector('#filter-statut').value;
     const f = content.querySelector('#filter-frigo').value;
     let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) );
@@ -4837,7 +4837,7 @@ function renderClientsFrigo(content, user){ let currentFFRows = [];
       ${rows.map(r=>{ const c=r.c; const commercialNoms = clientCommerciauxNoms(c);
         return `<tr data-client="${c.id}" style="cursor:pointer;">
           <td><b>${escapeHtml(c.nom)}</b></td>
-          <td>${c.secteur?escapeHtml(c.secteur):'—'}</td><td>${canalLabel(c.canal)}</td>
+          <td>${c.secteur?escapeHtml(c.secteur):'—'}</td>
           <td>${c.zone?escapeHtml(c.zone):'—'}</td>
           <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${frigoEquipementBadgesHtml(c)}</div></td>
           ${!isCommercial?`<td>${commercialNoms?escapeHtml(commercialNoms):'—'}</td>`:''}

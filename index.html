@@ -786,7 +786,7 @@ const OBJECTIF_PAR_CAPACITE_CONGELATEUR = {200:150000, 300:150000, 400:200000, 5
 /* Liste de concurrents à adapter à votre marché — modifiable ici pour alimenter la liste déroulante
    du superviseur lors de l'identification de la concurrence en boutique (le commercial n'a pas à
    identifier de concurrent : on garde son travail simple, ce relevé relève du superviseur). */
-const CONCURRENTS = ["DOLIMA","JABOOT","SARBI","ARDO","YELITARE","SIM","NINO","DELICE","KALISE","WELY","DJELI","NAFY","FATOU","Autre"];
+const CONCURRENTS = ["DOLIMA","JABOOT","SARBI","ARDO","YELITARE","SIM","NINO","DELICE","KALISE","WELY","DJELI","NAFY","FATOU","Autre"]; const CANAUX = [{v:'traditionnel', l:'Trade Traditionnel'}, {v:'moderne', l:'Trade Moderne'}]; function canalLabel(v){ const c = CANAUX.find(x=>x.v===v); return c ? c.l : '—'; }
 /* Catégories de produits DOXAL — utilisées pour cocher les produits vendus lors d'un passage
    commercial (« Vendu ») et les produits présents en rayon relevés par le superviseur. Liste fixe
    à adapter ici si de nouvelles catégories sont ajoutées à l'avenir. */
@@ -2293,7 +2293,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
       </div>
       <div class="form-grid" style="font-size:12.5px;">
         <div><span class="helptext">Code</span><br><b>${c.code?escapeHtml(c.code):'—'}</b></div>
-        <div><span class="helptext">Secteur</span><br><b>${c.secteur?escapeHtml(c.secteur):'—'}</b></div>
+        <div><span class="helptext">Secteur</span><br><b>${c.secteur?escapeHtml(c.secteur):'—'}</b></div><div><span class="helptext">Canal</span><br><b>${canalLabel(c.canal)}</b></div>
         <div><span class="helptext">Zone</span><br><b>${c.zone?escapeHtml(c.zone):'—'}</b></div>
         <div><span class="helptext">Téléphone</span><br><b>${c.telephone?escapeHtml(c.telephone):'—'}</b></div>
         <div><span class="helptext">Nombre de visites</span><br><b>${c.nombreVisites?escapeHtml(String(c.nombreVisites)):'—'}</b></div>
@@ -2442,7 +2442,7 @@ function openClientModal(clientId, user, autoShowQr, scanMode){
     }
     box.innerHTML = `<div class="divider"></div>
       <div class="form-grid">
-${user.role==='adv' ? `<label class="field">Nom<input type="text" id="ci-nom" value="${escapeHtml(c.nom||'')}"></label><label class="field">Code client<input type="text" id="ci-code" style="text-transform:uppercase;" value="${escapeHtml(c.code||'')}"></label><label class="field">Secteur<select id="ci-secteur"><option value="">Choisir…</option>${SECTEUR_NAMES.map(s=>`<option ${c.secteur===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}</select></label><label class="field">Adresse<input type="text" id="ci-adresse" value="${escapeHtml(c.adresse||'')}"></label>` : ''}        <label class="field">Zone<select id="ci-zone"><option value="">Choisir…</option>${zoneOpts.map(z=>`<option ${c.zone===z?'selected':''}>${escapeHtml(z)}</option>`).join('')}</select></label>
+${user.role==='adv' ? `<label class="field">Nom<input type="text" id="ci-nom" value="${escapeHtml(c.nom||'')}"></label><label class="field">Code client<input type="text" id="ci-code" style="text-transform:uppercase;" value="${escapeHtml(c.code||'')}"></label><label class="field">Secteur<select id="ci-secteur"><option value="">Choisir…</option>${SECTEUR_NAMES.map(s=>`<option ${c.secteur===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}</select></label><label class="field">Adresse<input type="text" id="ci-adresse" value="${escapeHtml(c.adresse||'')}"></label>` : ''}        <label class="field">Zone<select id="ci-zone"><option value="">Choisir…</option>${zoneOpts.map(z=>`<option ${c.zone===z?'selected':''}>${escapeHtml(z)}</option>`).join('')}</select></label><label class="field">Canal<select id="ci-canal"><option value="">Choisir…</option>${CANAUX.map(x=>`<option value="${x.v}" ${c.canal===x.v?'selected':''}>${x.l}</option>`).join('')}</select></label>
         <label class="field">Téléphone<input type="tel" id="ci-tel" placeholder="77 000 00 00" value="${escapeHtml(c.telephone||'')}"></label>
         <label class="field">Nombre de visites (par mois)<input type="number" min="0" id="ci-nb" value="${c.nombreVisites||''}"></label>
       </div>
@@ -2463,7 +2463,7 @@ ${user.role==='adv' ? `<label class="field">Nom<input type="text" id="ci-nom" va
     box.querySelector('#ci-save').addEventListener('click', async ()=>{ const isAdvEdit = user.role==='adv'; const ciZoneVal = box.querySelector('#ci-zone').value; if(!isAdvEdit && !ciZoneVal){ toast('Choisissez une zone.', 'warning'); return; } const ciTelVal = box.querySelector('#ci-tel').value.trim(); if(!isAdvEdit && !ciTelVal){ toast('Le téléphone est requis.', 'warning'); return; } const ciNbVal = Number(box.querySelector('#ci-nb').value)||0; if(!isAdvEdit && !ciNbVal){ toast('Le nombre de visites mensuelles est requis.', 'warning'); return; } if(!isAdvEdit && !joursSet.size){ toast('Sélectionnez au moins un jour de visite.', 'warning'); return; } let ciNomVal='', ciCodeVal='', ciSecteurVal=null, ciAdresseVal=''; if(isAdvEdit){ ciNomVal = box.querySelector('#ci-nom').value.trim(); if(!ciNomVal){ toast('Le nom du client est requis.', 'warning'); return; } ciCodeVal = box.querySelector('#ci-code').value.trim().toUpperCase(); if(ciCodeVal && [...APP.clients.values()].some(cl=>cl.id!==clientId && cl.code===ciCodeVal)){ toast('Ce code est déjà utilisé par un autre client.', 'critical'); return; } ciSecteurVal = box.querySelector('#ci-secteur').value || null; ciAdresseVal = box.querySelector('#ci-adresse').value.trim(); }
       if(!APP.db) return;
       const payload = {
-        zone: box.querySelector('#ci-zone').value || null,
+        zone: box.querySelector('#ci-zone').value || null, canal: box.querySelector('#ci-canal').value || null,
         telephone: box.querySelector('#ci-tel').value.trim(),
         nombreVisites: Number(box.querySelector('#ci-nb').value)||0,
         joursVisite: [...joursSet],
@@ -3323,7 +3323,7 @@ function renderSansProspect(box, content, user){
   box.innerHTML = `
     <div class="form-grid">
       <label class="field">Zone<select id="fp-zone">${secteurs.map(s=>`<optgroup label="${escapeHtml(s)}">${zonesForSecteur(s).map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <label class="field">Nom du commerce<input type="text" id="fp-nom" placeholder="Ex : Boutique Ndiaye"></label>
+      <label class="field">Nom du commerce<input type="text" id="fp-nom" placeholder="Ex : Boutique Ndiaye"></label><label class="field">Canal<select id="fp-canal"><option value="">Choisir…</option>${CANAUX.map(x=>`<option value="${x.v}">${x.l}</option>`).join('')}</select></label>
       <label class="field">Adresse / repère<input type="text" id="fp-adresse" placeholder="Ex : près du marché"></label>
       <label class="field">Contact<input type="tel" id="fp-contact" placeholder="77 000 00 00"></label><label class="field">Nombre de visites (par mois)<input type="number" min="1" id="fp-nb" placeholder="Ex : 12"></label>
     </div>
@@ -3362,7 +3362,7 @@ function renderSansProspect(box, content, user){
     const fallback = SECTEUR_FALLBACK_COORD[secteur] || [DAKAR_COORD.lat, DAKAR_COORD.lng];
     const contact = box.querySelector('#fp-contact').value.trim();
     const clientPayload = {
-      nom, secteur, zone, adresse: box.querySelector('#fp-adresse').value.trim(), telephone: contact,
+      nom, secteur, zone, adresse: box.querySelector('#fp-adresse').value.trim(), telephone: contact, canal: box.querySelector('#fp-canal').value || null,
       vitrine: box.querySelector('#fp-vitrine').checked,
       congelateurs: box.querySelector('#fp-congel').checked ? [Number(box.querySelector('#fp-congel-capacite').value)] : [],
       aFrigo: box.querySelector('#fp-vitrine').checked || box.querySelector('#fp-congel').checked,
@@ -4494,7 +4494,7 @@ function renderTourneeProspecter(body, user){
     <div class="card" style="max-width:640px;">
       <div class="form-grid">
         <label class="field">Nom du commerce<input type="text" id="tp-nom" placeholder="Ex : Boutique Diallo"></label>
-        <label class="field">Zone (quartier)<select id="tp-zone">${zones.map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</select></label>
+        <label class="field">Zone (quartier)<select id="tp-zone">${zones.map(z=>`<option>${escapeHtml(z)}</option>`).join('')}</select></label><label class="field">Canal<select id="tp-canal"><option value="">Choisir…</option>${CANAUX.map(x=>`<option value="${x.v}">${x.l}</option>`).join('')}</select></label>
         <label class="field">Adresse / repère<input type="text" id="tp-adresse" placeholder="Ex : près du marché"></label>
         <label class="field">Téléphone<input type="tel" id="tp-tel" placeholder="77 000 00 00"></label><label class="field">Nombre de visites (par mois)<input type="number" min="1" id="tp-nb" placeholder="Ex : 12"></label>
       </div>
@@ -4523,7 +4523,7 @@ function renderTourneeProspecter(body, user){
     const btn = body.querySelector('#tp-submit'); btn.disabled=true; btn.textContent='Enregistrement…';
     const payload = {
       nom, secteur, zone, adresse: body.querySelector('#tp-adresse').value.trim(),
-      telephone: body.querySelector('#tp-tel').value.trim(),
+      telephone: body.querySelector('#tp-tel').value.trim(), canal: body.querySelector('#tp-canal').value || null,
       vitrine: body.querySelector('#tp-vitrine').checked,
       congelateurs: body.querySelector('#tp-congel').checked ? [Number(body.querySelector('#tp-congel-capacite').value)] : [],
       aFrigo: body.querySelector('#tp-vitrine').checked || body.querySelector('#tp-congel').checked,
@@ -4562,7 +4562,7 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
       ${!isCommercial ? `<select id="filter-commercial"><option value="">Tous les commerciaux</option>${[...APP.profils.values()].filter(p=>p.role==='commercial').map(p=>`<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('')}</select>` : ''}
-      <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
+      <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select><select id="filter-canal"><option value="">Canal : tous</option>${CANAUX.map(x=>`<option value="${x.v}">${x.l}</option>`).join('')}</select>
       <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Actifs</option><option value="a_valider">En attente ADV</option><option value="prospect">Prospects</option><option value="archive">Archivés</option></select><select id="filter-activite"><option value="">Activité : toutes</option><option value="decrochage">En décrochage (14 à 29j sans passage)</option><option value="dormant">Dormants (30j+ sans passage)</option></select>
       <select id="filter-verif"><option value="">Trier par vérification</option><option value="non_verifie">Non vérifiés d'abord</option><option value="verifie">Vérifiés d'abord</option></select>
     </div>
@@ -4570,7 +4570,7 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
     ${(isCommercial || isSuperviseur) ? `<div class="banner" style="margin-bottom:14px;">Complétez le secteur (auto), la zone, le téléphone, le nombre de visites et les jours de visite de chaque client : tant qu'une information manque, il apparaît « non vérifié » ci-dessous. Cliquez sur une ligne pour compléter.</div>` : ''}
     ${isAdv ? `<div class="banner" style="margin-bottom:14px;">${icon('camera')} Chaque client a son propre QR code à coller sur son point de vente : scanné avec l'appareil photo du téléphone, il ouvre directement sa fiche dans l'application. Cliquez sur une ligne puis sur « Voir / Imprimer le QR code », ou générez une feuille groupée pour tous les clients du filtre actuel.</div>` : ''}
     <div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>Code</th><th>Client</th><th>Secteur</th><th>Zone</th><th>Téléphone</th><th>Jours visite</th><th>Commercial</th><th>Statut</th><th>Dernier passage</th>${isAdv ? '<th>QR</th>' : ''}</tr></thead>
+      <thead><tr><th>Code</th><th>Client</th><th>Secteur</th><th>Canal</th><th>Zone</th><th>Téléphone</th><th>Jours visite</th><th>Commercial</th><th>Statut</th><th>Dernier passage</th>${isAdv ? '<th>QR</th>' : ''}</tr></thead>
       <tbody id="clients-tbody"></tbody>
     </table></div></div>
   `;
@@ -4591,11 +4591,11 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
   }
   function apply(){
     const com = content.querySelector('#filter-commercial') ? content.querySelector('#filter-commercial').value : '';
-    const sec = content.querySelector('#filter-secteur').value;
+    const sec = content.querySelector('#filter-secteur').value; const can = content.querySelector('#filter-canal').value;
     const st = content.querySelector('#filter-statut').value; const act = content.querySelector('#filter-activite').value;
     const q = normalizeSearch(content.querySelector('#filter-search').value.trim());
     const source = st==='archive' ? allClients.filter(c=>c.archive) : list;
-    const filtered = source.filter(c=> (!com||clientHasCommercial(c, com)) && (!sec||c.secteur===sec) && (st==='archive'||!st||c.statut===st)
+    const filtered = source.filter(c=> (!com||clientHasCommercial(c, com)) && (!sec||c.secteur===sec) && (!can||c.canal===can) && (st==='archive'||!st||c.statut===st)
       && (!q || [c.nom, c.code, c.telephone, c.zone, c.secteur].some(v=> v && normalizeSearch(v).includes(q))) && (!act || clientDecrochageDormant(c)===act));
     // Tri optionnel par statut de vérification de la fiche (secteur, zone, téléphone, nombre de
     // visites et jours de visite tous renseignés) — pour repérer d'un coup d'œil tous les clients
@@ -4615,7 +4615,7 @@ function clientJoursSansPassage(c){ const lv = lastVisitDate(c.id); return lv ? 
       return `<tr data-row="${c.id}" style="cursor:pointer;">
         <td class="num">${c.code?escapeHtml(c.code):'—'}</td>
         <td><b>${escapeHtml(c.nom)}</b></td>
-        <td>${c.secteur?escapeHtml(c.secteur):'—'}</td>
+        <td>${c.secteur?escapeHtml(c.secteur):'—'}</td><td>${canalLabel(c.canal)}</td>
         <td>${c.zone?escapeHtml(c.zone):'—'}</td>
         <td>${c.telephone?escapeHtml(c.telephone):'—'}</td>
         <td>${(c.joursVisite&&c.joursVisite.length)?c.joursVisite.join(', '):'—'}</td>
@@ -4765,7 +4765,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
     ${demoBannerHTML()}
     <div class="page-head"><div><h1>Carte clients</h1><p class="page-sub">${list.length} point${list.length>1?'s':''} de vente</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
+        <select id="filter-secteur"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select><select id="filter-canal"><option value="">Canal : tous</option>${CANAUX.map(x=>`<option value="${x.v}">${x.l}</option>`).join('')}</select>
         <select id="filter-statut"><option value="">Statut : tous</option><option value="actif">Clients actifs</option><option value="prospect">Prospects</option></select>
         <select id="filter-frigo"><option value="">Frigo : tous</option><option value="1">Avec frigo</option><option value="0">Sans frigo</option></select>
         <button class="btn" id="carte-export-kml">${icon('map')} Exporter vers Google Maps</button>
@@ -4778,7 +4778,7 @@ function renderClientsCarte(content, user){ let senegalColorMode = 'frigo';
   `;
   wireDemoBanner(content);
   function apply(){
-    const sec = content.querySelector('#filter-secteur').value;
+    const sec = content.querySelector('#filter-secteur').value; const can = content.querySelector('#filter-canal').value;
     const s = content.querySelector('#filter-statut').value;
     const f = content.querySelector('#filter-frigo').value;
     let filtered = list.filter(c=> (!sec||c.secteur===sec) && (!s||c.statut===s) && (f===''|| (f==='1'?c.aFrigo:!c.aFrigo)) );
@@ -4837,7 +4837,7 @@ function renderClientsFrigo(content, user){ let currentFFRows = [];
       ${rows.map(r=>{ const c=r.c; const commercialNoms = clientCommerciauxNoms(c);
         return `<tr data-client="${c.id}" style="cursor:pointer;">
           <td><b>${escapeHtml(c.nom)}</b></td>
-          <td>${c.secteur?escapeHtml(c.secteur):'—'}</td>
+          <td>${c.secteur?escapeHtml(c.secteur):'—'}</td><td>${canalLabel(c.canal)}</td>
           <td>${c.zone?escapeHtml(c.zone):'—'}</td>
           <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${frigoEquipementBadgesHtml(c)}</div></td>
           ${!isCommercial?`<td>${commercialNoms?escapeHtml(commercialNoms):'—'}</td>`:''}

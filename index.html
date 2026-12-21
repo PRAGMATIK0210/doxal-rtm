@@ -367,9 +367,15 @@ function makeSupabaseDbShim(sb){
     return {
       orderBy(field, dir){ return buildQuery(name, Object.assign({}, opts, {orderField:field, orderDir:dir})); },
       limit(n){ return buildQuery(name, Object.assign({}, opts, {limitN:n})); },
+      where(field, value){ return buildQuery(name, Object.assign({}, opts, {whereField:field, whereValue:value})); },
       onSnapshot(cb, errCb){
         let stopped = false;
         let rows = [];
+        function matches(row){
+          if(!opts.whereField) return true;
+          const f = row && row.fields;
+          return !!f && f[opts.whereField] === opts.whereValue;
+        }
         function emit(){
           cb({ docs: rows.map(row=>({ id: row.id, data: () => (row.fields || {}) })) });
         }
@@ -378,6 +384,7 @@ function makeSupabaseDbShim(sb){
           let loaded = [];
           if(opts.limitN){
             let q = sb.from(name).select('id,fields');
+            if(opts.whereField) q = q.filter('fields->>'+opts.whereField, 'eq', opts.whereValue);
             if(opts.orderField) q = q.order(opts.orderField, {ascending: opts.orderDir !== 'desc'});
             q = q.limit(opts.limitN);
             const { data, error } = await q;
@@ -392,6 +399,7 @@ function makeSupabaseDbShim(sb){
             let lastId = null;
             while(true){
               let q = sb.from(name).select('id,fields').order('id', {ascending:true}).limit(PAGE); if(lastId !== null) q = q.gt('id', lastId);
+              if(opts.whereField) q = q.filter('fields->>'+opts.whereField, 'eq', opts.whereValue);
               const { data, error } = await q;
               if(stopped) return;
               if(error){ if(errCb) errCb(error); return; }
@@ -421,6 +429,14 @@ function makeSupabaseDbShim(sb){
             }
             const row = payload.new;
             if(!row || row.id == null){ fetchAndEmit(); return; }
+            if(!matches(row)){
+              // Évènement hors du périmètre filtré (ex : visite d'un autre commercial) : on
+              // l'ignore, et on l'enlève si elle était déjà présente localement (cas d'un
+              // changement de propriétaire après coup).
+              const had = rows.some(r=>r.id === row.id);
+              if(had){ rows = rows.filter(r=>r.id !== row.id); emit(); }
+              return;
+            }
             const i = rows.findIndex(r=>r.id === row.id);
             if(i >= 0) rows[i] = row; else rows.push(row);
             if(opts.limitN && rows.length > opts.limitN){ fetchAndEmit(); return; }
@@ -906,6 +922,7 @@ function subscribeCollection(name, map, opts){
   let ref = APP.db.collection(name);
   if(opts && opts.orderBy) ref = ref.orderBy(opts.orderBy, 'desc');
   if(opts && opts.limit) ref = ref.limit(opts.limit);
+  if(opts && opts.where) ref = ref.where(opts.where.field, opts.where.value);
   const unsub = ref.onSnapshot(snap=>{
     map.clear();
     snap.docs.forEach(d=>{ const data = d.data(); if(data) map.set(d.id, Object.assign({id:d.id}, data)); });
@@ -914,21 +931,43 @@ function subscribeCollection(name, map, opts){
     console.error('db error', name, err);
   });
   listeners.push(unsub);
+  return unsub;
 }
 function resyncAll(){ listeners.forEach(u=>{ if(u && typeof u.refetch==='function'){ try{ u.refetch(); }catch(e){} } }); } let dataSyncStarted = false;
+let visitesScopeKey = null;
+function syncVisitesSubscription(){
+  if(!APP.db) return;
+  const user = APP.currentUser;
+  const isCommercialRole = !!user && user.role === 'commercial';
+  const key = isCommercialRole ? ('commercial:'+user.id) : 'all';
+  if(key === visitesScopeKey) return;
+  visitesScopeKey = key;
+  const opts = isCommercialRole
+    ? {orderBy:'date', where:{field:'commercialId', value:user.id}}
+    : {orderBy:'date'};
+  subscribeCollection('visites', APP.visites, opts);
+}
 function startDataSync(){
-  if(dataSyncStarted || !APP.db) return;
-  dataSyncStarted = true;
-  subscribeCollection('profils', APP.profils);
-  subscribeCollection('produits', APP.produits);
-  subscribeCollection('clients_rtm', APP.clients);
-  // Plus aucune limite sur ces trois collections : tout l'historique est chargé en mémoire
-  // (comme les clients) plutôt que seulement les 600/300/300 lignes les plus récentes, pour ne
-  // rien perdre à mesure que l'activité s'accumule sur le terrain.
-  subscribeCollection('visites', APP.visites, {orderBy:'date'});
-  subscribeCollection('fichesSuperviseur', APP.fiches, {orderBy:'date'});
-  subscribeCollection('relevesPrix', APP.relevesPrix, {orderBy:'date'}); subscribeCollection('propositions_chargement', APP.propositions);
-  setTimeout(sweepProspectsExpires, 5000); setInterval(sweepProspectsExpires, 3600000); flushOfflineQueue(); // rejoue tout de suite ce qui est resté en attente d'une session précédente
+  if(!APP.db) return;
+  if(!dataSyncStarted){
+    dataSyncStarted = true;
+    subscribeCollection('profils', APP.profils);
+    subscribeCollection('produits', APP.produits);
+    subscribeCollection('clients_rtm', APP.clients);
+    // Plus aucune limite sur ces collections : tout l'historique est chargé en mémoire (comme les
+    // clients) plutôt que seulement les 600/300/300 lignes les plus récentes, pour ne rien perdre
+    // à mesure que l'activité s'accumule sur le terrain.
+    subscribeCollection('fichesSuperviseur', APP.fiches, {orderBy:'date'});
+    subscribeCollection('relevesPrix', APP.relevesPrix, {orderBy:'date'}); subscribeCollection('propositions_chargement', APP.propositions);
+    setTimeout(sweepProspectsExpires, 5000); setInterval(sweepProspectsExpires, 3600000); flushOfflineQueue(); // rejoue tout de suite ce qui est resté en attente d'une session précédente
+  }
+  // Un commercial n'a besoin de voir que SES propres visites, pas celles de toute l'équipe : on
+  // filtre côté serveur pour ne pas faire télécharger, à chaque connexion, l'historique complet de
+  // toute l'entreprise (plusieurs Mo, avec les photos) à des commerciaux qui n'en ont pas l'usage.
+  // La direction, l'ADV et les superviseurs gardent la vue complète. On revérifie à chaque appel
+  // (y compris un changement de profil sans recharger la page) que l'abonnement correspond bien à
+  // l'utilisateur actuellement connecté.
+  syncVisitesSubscription();
 }
 let renderScheduled = false;
 function scheduleRender(){

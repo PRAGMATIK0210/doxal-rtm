@@ -934,18 +934,32 @@ function subscribeCollection(name, map, opts){
   return unsub;
 }
 function resyncAll(){ listeners.forEach(u=>{ if(u && typeof u.refetch==='function'){ try{ u.refetch(); }catch(e){} } }); } let dataSyncStarted = false;
-let visitesScopeKey = null;
-function syncVisitesSubscription(){
+let userScopeKey = null;
+let visitesUnsub = null, fichesUnsub = null, relevesPrixUnsub = null, propositionsUnsub = null;
+function resubscribe(unsubRef, name, map, opts){
+  if(unsubRef){ try{ unsubRef(); }catch(e){} const idx = listeners.indexOf(unsubRef); if(idx>=0) listeners.splice(idx,1); }
+  return subscribeCollection(name, map, opts);
+}
+function syncUserScopedCollections(){
   if(!APP.db) return;
   const user = APP.currentUser;
   const isCommercialRole = !!user && user.role === 'commercial';
   const key = isCommercialRole ? ('commercial:'+user.id) : 'all';
-  if(key === visitesScopeKey) return;
-  visitesScopeKey = key;
-  const opts = isCommercialRole
-    ? {orderBy:'date', where:{field:'commercialId', value:user.id}}
-    : {orderBy:'date'};
-  subscribeCollection('visites', APP.visites, opts);
+  if(key === userScopeKey) return;
+  userScopeKey = key;
+  const mineFilter = isCommercialRole ? {field:'commercialId', value:user.id} : null;
+  visitesUnsub = resubscribe(visitesUnsub, 'visites', APP.visites, mineFilter ? {orderBy:'date', where:mineFilter} : {orderBy:'date'});
+  fichesUnsub = resubscribe(fichesUnsub, 'fichesSuperviseur', APP.fiches, mineFilter ? {orderBy:'date', where:mineFilter} : {orderBy:'date'});
+  propositionsUnsub = resubscribe(propositionsUnsub, 'propositions_chargement', APP.propositions, mineFilter ? {where:mineFilter} : {});
+  // Les relevés de prix sont une fonctionnalité réservée aux superviseurs (et consultés par
+  // l'ADV/la direction) : un commercial n'y a accès nulle part dans l'application, donc on ne les
+  // télécharge pas du tout pour ce rôle, plutôt que de simplement les filtrer.
+  if(isCommercialRole){
+    if(relevesPrixUnsub){ try{ relevesPrixUnsub(); }catch(e){} const idx = listeners.indexOf(relevesPrixUnsub); if(idx>=0) listeners.splice(idx,1); relevesPrixUnsub = null; }
+    APP.relevesPrix.clear();
+  } else {
+    relevesPrixUnsub = resubscribe(relevesPrixUnsub, 'relevesPrix', APP.relevesPrix, {orderBy:'date'});
+  }
 }
 function startDataSync(){
   if(!APP.db) return;
@@ -954,20 +968,16 @@ function startDataSync(){
     subscribeCollection('profils', APP.profils);
     subscribeCollection('produits', APP.produits);
     subscribeCollection('clients_rtm', APP.clients);
-    // Plus aucune limite sur ces collections : tout l'historique est chargé en mémoire (comme les
-    // clients) plutôt que seulement les 600/300/300 lignes les plus récentes, pour ne rien perdre
-    // à mesure que l'activité s'accumule sur le terrain.
-    subscribeCollection('fichesSuperviseur', APP.fiches, {orderBy:'date'});
-    subscribeCollection('relevesPrix', APP.relevesPrix, {orderBy:'date'}); subscribeCollection('propositions_chargement', APP.propositions);
     setTimeout(sweepProspectsExpires, 5000); setInterval(sweepProspectsExpires, 3600000); flushOfflineQueue(); // rejoue tout de suite ce qui est resté en attente d'une session précédente
   }
-  // Un commercial n'a besoin de voir que SES propres visites, pas celles de toute l'équipe : on
-  // filtre côté serveur pour ne pas faire télécharger, à chaque connexion, l'historique complet de
-  // toute l'entreprise (plusieurs Mo, avec les photos) à des commerciaux qui n'en ont pas l'usage.
-  // La direction, l'ADV et les superviseurs gardent la vue complète. On revérifie à chaque appel
-  // (y compris un changement de profil sans recharger la page) que l'abonnement correspond bien à
-  // l'utilisateur actuellement connecté.
-  syncVisitesSubscription();
+  // Un commercial n'a besoin de voir que SES propres visites, fiches superviseur et proposition de
+  // chargement, pas celles de toute l'équipe : on filtre côté serveur pour ne pas faire télécharger,
+  // à chaque connexion, l'historique complet de toute l'entreprise à des commerciaux qui n'en ont pas
+  // l'usage. Les relevés de prix (fonctionnalité superviseur uniquement, avec photos) ne sont même
+  // pas téléchargés pour ce rôle. La direction, l'ADV et les superviseurs gardent la vue complète. On
+  // revérifie à chaque appel (y compris un changement de profil sans recharger la page) que les
+  // abonnements correspondent bien à l'utilisateur actuellement connecté.
+  syncUserScopedCollections();
 }
 let renderScheduled = false;
 function scheduleRender(){

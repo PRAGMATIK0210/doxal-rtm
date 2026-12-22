@@ -691,7 +691,7 @@ function openQrScanner(opts){
     if(stopped){ stream.getTracks().forEach(t=>t.stop()); return; }
     video.srcObject = stream;
     try{ await video.play(); }catch(e){}
-    setStatus('Recherche d\'un QR code…');
+    setStatus('Recherche d\'un QR code…'); setTimeout(()=>{ if(!stopped && manualBox.style.display==='none'){ showManualFallback(); setStatus('Le scan automatique prend du temps — vous pouvez aussi saisir le code manuellement ci-dessous.', 'warning'); } }, 6000);
 
     if('BarcodeDetector' in window){
       try{ barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] }); }catch(e){ barcodeDetector = null; }

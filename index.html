@@ -507,7 +507,7 @@ function qrUrlForClient(clientId){
 }
 // Génère un QR code (PNG en data URL) pour un texte donné. Résout avec '' si la librairie
 // qrcodejs n'a pas pu se charger (ex : pas de réseau) plutôt que de planter l'app.
-/* Jeton QR actuellement actif d'un client : son propre identifiant par défaut, sauf si un QR différent (déjà imprimé pour un autre client, ou neuf) lui a été explicitement attribué sur le terrain ensuite — voir assignQrTokenToClient() ci-dessous. */ function clientQrToken(c){ return (c && c.qrCode) ? c.qrCode : (c ? c.id : ''); } /* Retrouve le client qui détient actuellement tel jeton QR (son propre identifiant par défaut, ou un jeton qui lui a été explicitement attribué). excludeId permet d'ignorer un client donné lors d'une réattribution, pour ne pas se retrouver détenteur de soi-même. */ function clientHoldingQrToken(token, excludeId){ if(!token) return null; for(const c of APP.clients.values()){ if(excludeId && c.id === excludeId) continue; if(clientQrToken(c) === token) return c; } return null; } /* Attribue un QR déjà scanné (étiquette déjà imprimée, même pour un autre client à l'origine, ou code neuf) au client cible. S'il était déjà utilisé par un autre client, celui-ci reçoit aussitôt un nouveau jeton de secours généré localement — il lui suffira de réimprimer son QR depuis sa fiche, sans jamais rester sans code fonctionnel. */ async function assignQrTokenToClient(token, targetClient){ const previous = clientHoldingQrToken(token, targetClient.id); if(previous) await dbUpdate('clients_rtm', previous.id, {qrCode: genLocalId()}, APP.clients, `QR ${previous.nom}`); await dbUpdate('clients_rtm', targetClient.id, {qrCode: token}, APP.clients, `QR ${targetClient.nom}`); return previous; } function qrCodeDataURL(text, size){
+/* Jeton QR actuellement actif d'un client : son propre identifiant par défaut, sauf si un QR différent (déjà imprimé pour un autre client, ou neuf) lui a été explicitement attribué sur le terrain ensuite — voir assignQrTokenToClient() ci-dessous. */ function clientQrToken(c){ return (c && c.qrCode) ? c.qrCode : (c ? c.id : ''); } /* Retrouve le client qui détient actuellement tel jeton QR (son propre identifiant par défaut, ou un jeton qui lui a été explicitement attribué). excludeId permet d'ignorer un client donné lors d'une réattribution, pour ne pas se retrouver détenteur de soi-même. */ function clientHoldingQrToken(token, excludeId){ if(!token) return null; for(const c of APP.clients.values()){ if(excludeId && c.id === excludeId) continue; if(clientQrToken(c) === token) return c; } return null; } /* Attribue un QR déjà scanné (étiquette déjà imprimée, même pour un autre client à l'origine, ou code neuf) au client cible. S'il était déjà utilisé par un autre client, celui-ci reçoit aussitôt un nouveau jeton de secours généré localement — il lui suffira de réimprimer son QR depuis sa fiche, sans jamais rester sans code fonctionnel. */ async function assignQrTokenToClient(token, targetClient){ const previous = clientHoldingQrToken(token, targetClient.id); if(previous){ const freshToken = genLocalId(); await dbUpdate('clients_rtm', previous.id, {qrCode: freshToken}, APP.clients, `QR ${previous.nom}`); if(APP.clients.has(previous.id)) Object.assign(APP.clients.get(previous.id), {qrCode: freshToken}); } await dbUpdate('clients_rtm', targetClient.id, {qrCode: token}, APP.clients, `QR ${targetClient.nom}`); if(APP.clients.has(targetClient.id)) Object.assign(APP.clients.get(targetClient.id), {qrCode: token}); return previous; } function qrCodeDataURL(text, size){
   return new Promise((resolve)=>{
     if(typeof window.QRCode === 'undefined'){ resolve(''); return; }
     const holder = document.createElement('div');
@@ -622,7 +622,7 @@ function openQrScanner(opts){
   function finish(clientId, client){
     if(stopped) return;
     stopped = true; cleanup(); backdrop.remove();
-    if(opts.onResult) opts.onResult(clientId, client);
+    if(opts.onResult){ try{ opts.onResult(clientId, client); }catch(e){ console.error('openQrScanner onResult error', e); toast("Une erreur est survenue à l'ouverture de la fiche client — réessayez.", 'critical'); } }
   }
   function close(){
     if(stopped) return;
@@ -746,7 +746,7 @@ function handleQrScan(clientId, user){ clientId = (clientHoldingQrToken(clientId
       return;
     }
     setRoute('#/tournee');
-    setTimeout(()=>openClientModal(clientId, user, false, true), 60);
+    setTimeout(()=>safeOpenClientModal(clientId, user, false, true), 60);
     return;
   }
   if(user.role==='superviseur'){
@@ -756,7 +756,7 @@ function handleQrScan(clientId, user){ clientId = (clientHoldingQrToken(clientId
   }
   // Direction / ADV : consultation en lecture seule depuis la base clients.
   setRoute('#/base-clients');
-  setTimeout(()=>openClientModal(clientId, user, false, true), 60);
+  setTimeout(()=>safeOpenClientModal(clientId, user, false, true), 60);
 }
 const SECTEURS_DATA = {
   'DAKAR 1': {chef:'ALIOUNE FALL', superviseur:'SAID BEN HADJ', zones:['DAKAR PLATEAU','REUBEUSS','MEDINA','FASS','GUEULE TAPEE','COLOBANE','FANN POINT E AMITIE','HLM OUAGOU NIAYES','NIARI TALLY BEN TALLY','DIEUPPEUL DERKLE','GRAND DAKAR','SACRE CŒUR','LIBERTE 6','SCAT URBAM','SUD FOIRE','OUEST FOIRE','GRAND YOFF','ZONE DE CAPTAGE','HLM PATTE D OIE','KHAR YALLA','MERMOZ','OUAKAM','ALMADIES','NGOR']},
@@ -1709,7 +1709,7 @@ function renderScanClient(content, user){
   function launchScan(){
     openQrScanner({
       hint: 'Visez le QR code collé chez le client pour ouvrir sa fiche.',
-      onResult: (clientId)=> openClientModal(clientId, user, false, true),
+      onResult: (clientId)=> safeOpenClientModal(clientId, user, false, true),
     });
   }
   content.innerHTML = `
@@ -2042,7 +2042,7 @@ function renderTournee(content, user){
       title: 'Scanner le QR code du client',
       hint: 'Visez le QR code collé chez le client pour ouvrir directement sa fiche.',
       validate: (c)=> clientHasCommercial(c, user.id) ? true : "Ce client ne fait pas partie de votre portefeuille.",
-      onResult: (clientId)=> openClientModal(clientId, user, false, true),
+      onResult: (clientId)=> safeOpenClientModal(clientId, user, false, true),
     });
   });
   const body = content.querySelector('#t-body');
@@ -2247,7 +2247,7 @@ function renderJournalProspects(content, user){
 }
 
 /* ============================== CLIENT DETAIL MODAL ============================== */
-function openClientModal(clientId, user, autoShowQr, scanMode){
+function safeOpenClientModal(clientId, user, autoShowQr, scanMode){ try{ openClientModal(clientId, user, autoShowQr, scanMode); }catch(e){ console.error('openClientModal error', e); toast("Impossible d'ouvrir la fiche client — réessayez.", 'critical'); } } function openClientModal(clientId, user, autoShowQr, scanMode){
   const c = APP.clients.get(clientId);
   if(!c) return;
   const backdrop = document.createElement('div'); backdrop.className='modal-backdrop';

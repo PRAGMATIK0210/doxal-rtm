@@ -497,6 +497,7 @@ const APP = {
   currentUser: null,
   route: null,
   qrPreselect: null, // {clientId, commercialId} défini par handleQrScan(), consommé une fois par renderFiche()
+  pendingRealAuth: null, // {username, password} gardés en mémoire SEULEMENT après une connexion acceptée hors ligne, le temps de confirmer une vraie session dès que le réseau revient (jamais écrits sur le disque)
 };
 
 /* ============================== QR CODES CLIENTS ============================== */
@@ -1119,9 +1120,9 @@ async function flushOfflineQueue(){
   } finally { offlineFlushing = false; }
   if(synced) toast(`${synced} enregistrement${synced>1?'s':''} en attente synchronisé${synced>1?'s':''}.`, 'good');
 }
-window.addEventListener('online', ()=>{ flushOfflineQueue(); resyncAll(); });
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ flushOfflineQueue(); resyncAll(); } });
-setInterval(flushOfflineQueue, 20000);
+window.addEventListener('online', async ()=>{ await tryCompletePendingAuth(); flushOfflineQueue(); resyncAll(); });
+document.addEventListener('visibilitychange', async ()=>{ if(!document.hidden){ await tryCompletePendingAuth(); flushOfflineQueue(); resyncAll(); } });
+setInterval(async ()=>{ await tryCompletePendingAuth(); flushOfflineQueue(); }, 20000);
 
 // Crée un nouveau document : essaie en direct, et si l'appareil est hors ligne, le place en file
 // d'attente et met à jour tout de suite la carte locale correspondante pour que l'application reste
@@ -1194,7 +1195,7 @@ async function boot(){
   scheduleRender();
 }
 function saveSession(id){ /* La session est désormais gérée par Supabase (persistSession:true) et par le profil mis en cache localement ; rien à faire ici. */ }
-function clearSession(){ try{ localStorage.removeItem('rtm_profile_id'); }catch(e){} try{ localStorage.removeItem('rtm_cached_profile'); }catch(e){} try{ Object.keys(localStorage).filter(function(k){ return k.indexOf('rtm_cache_')===0; }).forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} try{ APP.sb && APP.sb.auth.signOut(); }catch(e){} APP.currentUser = null; }
+function clearSession(){ try{ localStorage.removeItem('rtm_profile_id'); }catch(e){} try{ localStorage.removeItem('rtm_cached_profile'); }catch(e){} try{ localStorage.removeItem('rtm_offline_auth_v1'); }catch(e){} try{ localStorage.removeItem('rtm_offline_profiles_v1'); }catch(e){} try{ Object.keys(localStorage).filter(function(k){ return k.indexOf('rtm_cache_')===0; }).forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} try{ APP.sb && APP.sb.auth.signOut(); }catch(e){} APP.currentUser = null; APP.pendingRealAuth = null; }
 
 // Restaure la session précédente au démarrage, si elle existe, pour éviter de redemander le mot de
 // passe à chaque ouverture — indispensable pour un usage hors ligne sur le terrain. On affiche
@@ -1506,6 +1507,80 @@ function renderLoginHTML(){
 }
 function initials(nom){ return (nom||'?').split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase(); }
 
+// Permet de taper son identifiant et son mot de passe habituels pour se connecter MÊME SANS
+// RÉSEAU, à condition de s'être déjà connecté au moins une fois en ligne sur cet appareil : on
+// conserve alors localement une empreinte sécurisée et salée du mot de passe (PBKDF2-SHA256,
+// jamais le mot de passe lui-même), ainsi qu'une copie du profil. Dès que le réseau revient, une
+// vraie session est établie en arrière-plan auprès de Supabase (voir tryCompletePendingAuth)
+// pour que la synchronisation reprenne automatiquement, sans qu'il soit nécessaire de se reconnecter.
+const OFFLINE_AUTH_KEY = 'rtm_offline_auth_v1';
+const OFFLINE_PROFILES_KEY = 'rtm_offline_profiles_v1';
+const OFFLINE_AUTH_ITERATIONS = 150000;
+function normalizeUsername(u){ return (u||'').trim().toLowerCase(); }
+function bytesToB64(bytes){ let s=''; bytes.forEach(function(b){ s += String.fromCharCode(b); }); return btoa(s); }
+function b64ToBytes(b64){ return Uint8Array.from(atob(b64), function(c){ return c.charCodeAt(0); }); }
+async function deriveOfflineAuthHash(password, saltBytes, iterations){
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), {name:'PBKDF2'}, false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt: saltBytes, iterations, hash:'SHA-256'}, keyMaterial, 256);
+  return new Uint8Array(bits);
+}
+function loadOfflineAuthMap(){ try{ return JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || '{}'); }catch(e){ return {}; } }
+function loadOfflineProfilesMap(){ try{ return JSON.parse(localStorage.getItem(OFFLINE_PROFILES_KEY) || '{}'); }catch(e){ return {}; } }
+// Enregistre / met à jour localement de quoi vérifier ce mot de passe hors ligne. Appelé après
+// chaque connexion réussie (en ligne, ou une fois la session réelle confirmée après coup).
+async function storeOfflineAuth(username, password, profile){
+  try{
+    if(!(window.crypto && crypto.subtle)) return; // contexte non sécurisé : connexion hors ligne indisponible, tant pis
+    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    const hashBytes = await deriveOfflineAuthHash(password, saltBytes, OFFLINE_AUTH_ITERATIONS);
+    const authMap = loadOfflineAuthMap();
+    authMap[normalizeUsername(username)] = { profileId: profile.id, saltB64: bytesToB64(saltBytes), hashB64: bytesToB64(hashBytes), iterations: OFFLINE_AUTH_ITERATIONS };
+    localStorage.setItem(OFFLINE_AUTH_KEY, JSON.stringify(authMap));
+    const profMap = loadOfflineProfilesMap();
+    profMap[profile.id] = profile;
+    localStorage.setItem(OFFLINE_PROFILES_KEY, JSON.stringify(profMap));
+  }catch(e){ /* pas grave : la connexion hors ligne ne sera simplement pas disponible pour ce compte */ }
+}
+// Vérifie un identifiant + mot de passe uniquement à partir de ce qui a été enregistré localement
+// lors d'une précédente connexion en ligne réussie sur cet appareil.
+async function verifyOfflineAuth(username, password){
+  try{
+    if(!(window.crypto && crypto.subtle)) return null;
+    const entry = loadOfflineAuthMap()[normalizeUsername(username)];
+    if(!entry) return null;
+    const hashBytes = await deriveOfflineAuthHash(password, b64ToBytes(entry.saltB64), entry.iterations || OFFLINE_AUTH_ITERATIONS);
+    if(bytesToB64(hashBytes) !== entry.hashB64) return null;
+    return loadOfflineProfilesMap()[entry.profileId] || null;
+  }catch(e){ return null; }
+}
+// Si une connexion a été acceptée hors ligne (mot de passe vérifié uniquement localement), aucune
+// vraie session Supabase n'a encore été ouverte : les écritures en attente ne pourraient pas être
+// envoyées, et une lecture non authentifiée pourrait même effacer à tort des données déjà en
+// cache. Le mot de passe est donc gardé UNIQUEMENT en mémoire (jamais sur le disque) le temps de
+// retenter une vraie connexion dès que le réseau revient (voir les écouteurs 'online' /
+// visibilitychange plus haut, qui appellent cette fonction avant toute resynchronisation).
+async function tryCompletePendingAuth(){
+  if(!APP.pendingRealAuth || !navigator.onLine) return;
+  const { username, password } = APP.pendingRealAuth;
+  try{
+    const fresh = await withTimeout(findProfilByCredentials(username, password), 8000);
+    if(fresh){
+      APP.pendingRealAuth = null;
+      APP.currentUser = fresh;
+      try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(fresh)); }catch(e){}
+      await storeOfflineAuth(username, password, fresh);
+      scheduleRender();
+    } else {
+      // Le serveur refuse ces identifiants (ex : mot de passe changé depuis) : inutile de
+      // réessayer en boucle. On garde la session hors ligne en cours (pas de déconnexion brutale
+      // en plein travail) mais on prévient qu'une reconnexion sera nécessaire pour synchroniser.
+      APP.pendingRealAuth = null;
+      toast("Reconnexion nécessaire pour synchroniser vos données — reconnectez-vous dès que possible.", 'warning');
+    }
+  }catch(e){ /* toujours hors ligne malgré l'évènement reçu, ou erreur temporaire : on réessaiera plus tard */ }
+}
+
 // La vérification des identifiants se fait désormais côté serveur (fonction Postgres
 // login_profil, sécurisée) : le mot de passe n'est jamais stocké ni transmis en clair, et
 // n'est plus jamais présent dans les données chargées par l'application. Voir la table
@@ -1538,21 +1613,51 @@ function wireLogin(){
     const submitBtn = form.querySelector('button[type="submit"]');
     errBox.style.display = 'none';
     if(submitBtn){ submitBtn.disabled = true; submitBtn.dataset.origLabel = submitBtn.dataset.origLabel || submitBtn.textContent; submitBtn.textContent = 'Connexion…'; }
+    const username = userInput.value, password = passInput.value;
     try{
-      const p = await findProfilByCredentials(userInput.value, passInput.value);
-      if(!p){
-        errBox.textContent = "Nom d'utilisateur ou mot de passe incorrect.";
+      let p = null;
+      let wentOffline = !navigator.onLine;
+      if(navigator.onLine){
+        try{ p = await withTimeout(findProfilByCredentials(username, password), 8000); }
+        catch(err){ if(!looksOffline(err)) throw err; wentOffline = true; }
+      }
+      if(p){
+        APP.currentUser = p;
+        try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(p)); }catch(e){}
+        await storeOfflineAuth(username, password, p);
+        APP.pendingRealAuth = null;
+        saveSession(p.id);
+        startDataSync();
+        // Si la connexion a été déclenchée par un lien de QR code scanné avant d'être connecté,
+        // on conserve cette route pour être redirigé directement vers le bon client après le login.
+        const pendingQrRoute = (APP.route && APP.route.indexOf('#/qr/')===0) ? APP.route : null;
+        setRoute(pendingQrRoute || defaultRoute(p));
+        return;
+      }
+      if(wentOffline){
+        // Pas de réseau joignable : on vérifie le mot de passe uniquement à partir de ce qui a
+        // été enregistré localement lors d'une précédente connexion en ligne sur cet appareil.
+        const offlineProfile = await verifyOfflineAuth(username, password);
+        if(offlineProfile){
+          APP.currentUser = offlineProfile;
+          try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(offlineProfile)); }catch(e){}
+          APP.pendingRealAuth = { username, password };
+          saveSession(offlineProfile.id);
+          startDataSync();
+          tryCompletePendingAuth(); // tentative immédiate, au cas où le réseau serait déjà revenu
+          toast('Connecté en mode hors ligne — vos données se synchroniseront automatiquement dès que le réseau reviendra.', 'warning');
+          const pendingQrRoute = (APP.route && APP.route.indexOf('#/qr/')===0) ? APP.route : null;
+          setRoute(pendingQrRoute || defaultRoute(offlineProfile));
+          return;
+        }
+        errBox.textContent = loadOfflineAuthMap()[normalizeUsername(username)]
+          ? "Nom d'utilisateur ou mot de passe incorrect."
+          : "Pas de réseau, et aucune connexion précédente enregistrée sur cet appareil pour ce compte — une connexion internet est nécessaire la première fois.";
         errBox.style.display = 'block';
         return;
       }
-      APP.currentUser = p;
-      try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(p)); }catch(e){}
-      saveSession(p.id);
-      startDataSync();
-      // Si la connexion a été déclenchée par un lien de QR code scanné avant d'être connecté,
-      // on conserve cette route pour être redirigé directement vers le bon client après le login.
-      const pendingQrRoute = (APP.route && APP.route.indexOf('#/qr/')===0) ? APP.route : null;
-      setRoute(pendingQrRoute || defaultRoute(p));
+      errBox.textContent = "Nom d'utilisateur ou mot de passe incorrect.";
+      errBox.style.display = 'block';
     }catch(err){
       errBox.textContent = "Connexion impossible — vérifiez votre connexion internet et réessayez.";
       errBox.style.display = 'block';

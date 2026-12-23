@@ -916,9 +916,27 @@ function clientPrimaryZoneColor(secteur){
 }
 
 /* ============================== DB LAYER ============================== */
+// Conserve une copie locale (sur l'appareil) de chaque collection synchronisée, pour que
+// l'application puisse s'ouvrir et rester utilisable en lecture même sans réseau au démarrage, en
+// attendant que la synchronisation réelle reprenne. Un simple cache d'appoint : la source de
+// vérité reste toujours Supabase, et cette copie est écrasée à chaque nouvelle donnée reçue.
+const LOCAL_CACHE_PREFIX = 'rtm_cache_';
+function cacheCollectionSnapshot(name, map){
+  try{ localStorage.setItem(LOCAL_CACHE_PREFIX+name, JSON.stringify([...map.values()])); }catch(e){ /* quota dépassé ou donnée non sérialisable : tant pis, ce n'est qu'un cache */ }
+}
+function loadCachedCollection(name, map){
+  try{
+    const raw = localStorage.getItem(LOCAL_CACHE_PREFIX+name);
+    if(!raw) return;
+    const arr = JSON.parse(raw);
+    if(!Array.isArray(arr)) return;
+    arr.forEach(item=>{ if(item && item.id) map.set(item.id, item); });
+  }catch(e){ /* cache corrompu ou illisible : on ignore simplement */ }
+}
 const listeners = [];
 function subscribeCollection(name, map, opts){
   if(!APP.db) return;
+  if(map.size === 0) loadCachedCollection(name, map);
   let ref = APP.db.collection(name);
   if(opts && opts.orderBy) ref = ref.orderBy(opts.orderBy, 'desc');
   if(opts && opts.limit) ref = ref.limit(opts.limit);
@@ -926,6 +944,7 @@ function subscribeCollection(name, map, opts){
   const unsub = ref.onSnapshot(snap=>{
     map.clear();
     snap.docs.forEach(d=>{ const data = d.data(); if(data) map.set(d.id, Object.assign({id:d.id}, data)); });
+    cacheCollectionSnapshot(name, map);
     scheduleRender();
   }, err=>{
     console.error('db error', name, err);
@@ -1157,7 +1176,7 @@ async function boot(){
     return;
   }
   try{
-    const sb = supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
+    const sb = supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     APP.sb = sb;
     APP.db = makeSupabaseDbShim(sb);
   }catch(e){ APP.db = null; }
@@ -1165,16 +1184,48 @@ async function boot(){
   if(APP.db){
     APP.dbReady = true;
   }
-  // Par sécurité, aucune session n'est conservée d'une ouverture à l'autre : à chaque lancement de
-  // l'application (icône sur l'écran d'accueil ou nouvel onglet), l'identifiant et le mot de passe
-  // doivent être ressaisis. On nettoie aussi une éventuelle ancienne session mémorisée (versions
-  // précédentes de l'application) pour qu'elle ne reconnecte plus personne automatiquement.
-  clearSession();
+  // La session est désormais conservée d'une ouverture à l'autre (y compris après redémarrage du
+  // téléphone), pour que l'application reste utilisable sur le terrain même sans réseau au moment
+  // de l'ouvrir — voir tryRestoreSession() ci-dessous. Une déconnexion explicite (bouton profil)
+  // reste toujours possible et efface la session immédiatement.
+  await tryRestoreSession();
+  if(APP.currentUser){ startDataSync(); if(!APP.route || APP.route==='#/login') APP.route = defaultRoute(APP.currentUser); }
   window.addEventListener('hashchange', ()=>{ APP.route = location.hash || null; render(); }); let modalBackSuppress = false; window.addEventListener('popstate', ()=>{ const backdrops = document.querySelectorAll('.modal-backdrop'); if(backdrops.length){ modalBackSuppress = true; backdrops[backdrops.length-1].remove(); setTimeout(()=>{ modalBackSuppress = false; }, 0); } }); new MutationObserver(function(muts){ let modalDelta = 0; muts.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1 && n.classList && n.classList.contains('modal-backdrop')) modalDelta++; }); m.removedNodes.forEach(function(n){ if(n.nodeType===1 && n.classList && n.classList.contains('modal-backdrop')) modalDelta--; }); }); if(modalDelta > 0){ for(let i=0;i<modalDelta;i++) history.pushState({modal:true}, '', location.href); } else if(modalDelta < 0 && !modalBackSuppress){ for(let i=0;i<-modalDelta;i++) history.back(); } }).observe(document.body, {childList:true});
   scheduleRender();
 }
-function saveSession(id){ /* Session volontairement non mémorisée : connexion requise à chaque ouverture. */ }
-function clearSession(){ try{ localStorage.removeItem('rtm_profile_id'); }catch(e){} try{ APP.sb && APP.sb.auth.signOut(); }catch(e){} APP.currentUser = null; }
+function saveSession(id){ /* La session est désormais gérée par Supabase (persistSession:true) et par le profil mis en cache localement ; rien à faire ici. */ }
+function clearSession(){ try{ localStorage.removeItem('rtm_profile_id'); }catch(e){} try{ localStorage.removeItem('rtm_cached_profile'); }catch(e){} try{ Object.keys(localStorage).filter(function(k){ return k.indexOf('rtm_cache_')===0; }).forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} try{ APP.sb && APP.sb.auth.signOut(); }catch(e){} APP.currentUser = null; }
+
+// Restaure la session précédente au démarrage, si elle existe, pour éviter de redemander le mot de
+// passe à chaque ouverture — indispensable pour un usage hors ligne sur le terrain. On affiche
+// d'abord le profil mis en cache localement (fonctionne même sans réseau), puis on le revérifie et
+// le rafraîchit auprès du serveur dès que c'est possible. Si aucune session Supabase valable
+// n'existe (jamais connecté, ou déconnexion explicite), on repart sur l'écran de connexion.
+async function tryRestoreSession(){
+  let cached = null;
+  try{ const raw = localStorage.getItem('rtm_cached_profile'); if(raw) cached = JSON.parse(raw); }catch(e){}
+  if(cached && cached.id && cached.role) APP.currentUser = cached;
+  if(!APP.sb) return;
+  let session = null;
+  try{
+    const { data } = await withTimeout(APP.sb.auth.getSession(), 6000);
+    session = data && data.session;
+  }catch(e){ return; } // réseau indisponible ou erreur inattendue : on garde le profil en cache tel quel
+  if(!session){
+    APP.currentUser = null;
+    try{ localStorage.removeItem('rtm_cached_profile'); }catch(e){}
+    return;
+  }
+  if(!navigator.onLine) return; // session présente mais pas de réseau : on reste sur le profil en cache
+  try{
+    const { data: profData, error } = await withTimeout(APP.sb.from('profils').select('id, fields').eq('auth_user_id', session.user.id).maybeSingle(), 6000);
+    if(!error && profData){
+      const fresh = Object.assign({id: profData.id}, profData.fields);
+      APP.currentUser = fresh;
+      try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(fresh)); }catch(e){}
+    }
+  }catch(e){ /* pas grave : le profil en cache (ou déjà chargé) reste utilisé */ }
+}
 
 /* ============================== DERIVED DATA ============================== */
 // Un client peut désormais être rattaché à PLUSIEURS commerciaux à la fois (ex : portefeuille
@@ -1495,6 +1546,7 @@ function wireLogin(){
         return;
       }
       APP.currentUser = p;
+      try{ localStorage.setItem('rtm_cached_profile', JSON.stringify(p)); }catch(e){}
       saveSession(p.id);
       startDataSync();
       // Si la connexion a été déclenchée par un lien de QR code scanné avant d'être connecté,
@@ -5285,5 +5337,14 @@ function buildConcurrentsChecklist(container){
 boot();
 </script>
 <!-- redeploy 2026-11-04T11:51 -->
+<script>
+  // Permet à l'application de s'ouvrir même sans réseau (voir sw.js) : le navigateur garde une
+  // copie locale de l'appli pour les ouvertures ultérieures hors connexion.
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){ /* pas grave : l'appli fonctionne normalement, juste sans le cache hors-ligne */ });
+    });
+  }
+</script>
 </body>
 </html>

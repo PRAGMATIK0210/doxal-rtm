@@ -4502,10 +4502,17 @@ function frigoEquipementBadgesHtml(c){
 // tout client sans position, le point générique du secteur (SECTEUR_FALLBACK_COORD) utilisé par
 // défaut. Cette fonction permet de distinguer « position jamais confirmée sur place » (toujours
 // égale au point générique) d'une vraie position déjà capturée par un commercial chez le client.
+// Important : la comparaison doit être quasi EXACTE, pas approximative. Une tolérance large (utilisée
+// auparavant, ~11 m) excluait à tort de la carte de vrais clients dont l'adresse capturée par GPS se
+// trouve par coïncidence tout près de ce point générique (fréquent dans les secteurs denses, ce point
+// correspondant souvent à un marché ou carrefour connu où plusieurs vrais clients sont installés). Le
+// point générique est toujours une copie telle quelle de SECTEUR_FALLBACK_COORD, donc une vraie
+// position GPS ne peut y correspondre avec cette précision que par un concours de circonstances
+// astronomiquement improbable.
 function clientPositionIsFallback(c){
   if(c.lat==null || c.lng==null) return true;
   const fb = SECTEUR_FALLBACK_COORD[c.secteur] || [DAKAR_COORD.lat, DAKAR_COORD.lng];
-  return Math.abs(c.lat-fb[0])<0.0001 && Math.abs(c.lng-fb[1])<0.0001;
+  return Math.abs(c.lat-fb[0])<1e-9 && Math.abs(c.lng-fb[1])<1e-9;
 }
 
 function firstSaleFor(clientId){

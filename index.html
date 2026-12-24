@@ -1368,86 +1368,71 @@ function startOfWeekDate(d){ const dt = new Date(d); const day = dt.getDay(); co
     return `<tr><td>${escapeHtml(l.libelle||'')}</td><td class="num">${fmtFCFA(l.montant||0)}</td></tr>`;
   }).join('');
   const totalFrais = totalFraisOrdre(o);
-  const initiales = (commercial && commercial.nom) ? commercial.nom.trim().split(/\s+/).map(w2=>w2[0]||'').join('').toUpperCase().slice(0,3) : '—';
-  const ref = `OM-${(o.dateDepart||o.dateCreation||'').replace(/-/g,'')||'0000'}-${initiales}`;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Ordre de mission — ${escapeHtml(commercial?commercial.nom:'')}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap"><style>
-    @page{ size:A4; margin:14mm 16mm; }
-    :root{ --navy:#0b1640; --navy-2:#162356; --orange:#eb6834; --bg-soft:#f5f6f8; --border:#dde1ea; --text:#111522; --text-muted:#6b7190; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Ordre de mission — ${escapeHtml(commercial?commercial.nom:'')}</title><style>
+    @page{ size:A4; margin:12mm 16mm; }
     *{ box-sizing:border-box; }
-    body{ font-family:'Public Sans', Arial, Helvetica, sans-serif; color:var(--text); margin:0; padding:0; font-size:12.5px; line-height:1.45; background:#fff; }
-    .sheet{ max-width:780px; margin:0 auto; padding:28px 34px 10px; }
-    .om-letterhead{ display:flex; align-items:center; justify-content:space-between; padding-bottom:16px; border-bottom:3px solid var(--navy); }
-    .om-brand{ display:flex; align-items:center; gap:14px; }
-    .om-brand img{ height:54px; display:block; }
-    .om-brand-text{ line-height:1.25; }
-    .om-brand-text b{ font-size:15px; color:var(--navy); letter-spacing:.3px; }
-    .om-brand-text span{ display:block; font-size:10.5px; color:var(--text-muted); }
-    .om-meta{ text-align:right; font-size:11.5px; color:var(--text-muted); }
-    .om-meta b{ color:var(--text); font-size:12.5px; display:block; margin-bottom:2px; }
-    .om-titlebar{ background:var(--navy); background-image:linear-gradient(135deg, var(--navy), var(--navy-2)); color:#fff; text-align:center; padding:12px 0; margin:0 0 22px; border-radius:0 0 6px 6px; }
-    .om-titlebar h1{ margin:0; font-size:18px; font-weight:700; letter-spacing:2.5px; }
-    .om-section-label{ font-size:10px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--orange); margin:22px 0 8px; }
-    .om-section-label:first-of-type{ margin-top:0; }
-    .om-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    body{ font-family:Arial, Helvetica, sans-serif; color:#161616; margin:0; padding:0; font-size:12px; line-height:1.35; }
+    .om-head{ display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:2px solid #0b1640; margin-bottom:10px; }
+    .om-head-left{ display:flex; align-items:center; gap:10px; }
+    .om-head img{ height:40px; display:block; }
+    .om-head-co b{ display:block; font-size:13px; color:#0b1640; }
+    .om-head-co span{ display:block; font-size:9px; color:#666; }
+    .om-head-right{ text-align:right; font-size:10.5px; color:#444; }
+    .om-title{ text-align:center; background:#0b1640; color:#fff; font-weight:bold; font-size:16px; letter-spacing:1.5px; padding:6px 0; margin:0 0 10px; border-radius:3px; }
+    .om-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 18px; margin-bottom:2px; }
     .om-grid.cols-3{ grid-template-columns:1fr 1fr 1fr; }
-    .om-field{ border:1px solid var(--border); border-radius:6px; padding:8px 12px; background:var(--bg-soft); }
-    .om-field.span-2{ grid-column:span 2; }
-    .om-field-label{ font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-muted); font-weight:600; margin-bottom:3px; }
-    .om-field-value{ font-size:13px; font-weight:600; color:var(--text); }
-    table.om-frais{ width:100%; border-collapse:collapse; margin-top:4px; }
-    table.om-frais th{ text-align:left; font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-muted); font-weight:600; padding:6px 10px; border-bottom:2px solid var(--navy); }
-    table.om-frais th.num, table.om-frais td.num{ text-align:right; }
-    table.om-frais td{ padding:8px 10px; border-bottom:1px solid var(--border); font-size:12.5px; }
-    table.om-frais tr.om-total td{ border-top:2px solid var(--navy); border-bottom:none; font-weight:700; font-size:13px; padding-top:10px; }
-    table.om-frais tr.om-total td.num{ color:var(--navy); }
-    .om-frais-detail{ color:var(--text-muted); font-size:11px; }
-    .om-kpis{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:4px; }
-    .om-kpi{ background:var(--navy); color:#fff; border-radius:6px; padding:10px 12px; text-align:center; }
-    .om-kpi .k-label{ font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; opacity:.72; margin-bottom:4px; }
-    .om-kpi .k-value{ font-size:14.5px; font-weight:700; }
-    .om-note{ margin-top:18px; background:#fff6ee; border-left:3px solid var(--orange); padding:9px 14px; font-size:11px; color:#5a4530; border-radius:0 4px 4px 0; }
-    .om-visas-label{ text-align:center; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; font-size:11px; color:var(--navy); margin:22px 0 8px; }
+    .om-row{ padding:3px 0; border-bottom:1px solid #eee; }
+    .om-row.full{ grid-column:1/-1; }
+    .om-row b.lbl{ text-transform:uppercase; font-size:9px; letter-spacing:.4px; color:#777; margin-right:6px; display:block; }
+    .om-row .val{ font-weight:600; font-size:12px; }
+    .om-frais-title{ font-weight:bold; text-transform:uppercase; font-size:10px; letter-spacing:.5px; color:#eb6834; margin:10px 0 4px; }
+    table.om-frais{ width:100%; border-collapse:collapse; margin-bottom:2px; }
+    table.om-frais td{ padding:2.5px 0; border-bottom:1px solid #eee; font-size:11.5px; }
+    table.om-frais td.num{ text-align:right; white-space:nowrap; }
+    .om-frais-detail{ color:#888; font-size:10px; }
+    .om-frais-total{ display:flex; justify-content:space-between; font-weight:bold; font-size:12.5px; border-top:2px solid #0b1640; padding-top:4px; margin-top:2px; }
+    table.om-table{ border-collapse:collapse; width:100%; margin:8px 0; }
+    table.om-table td{ border:1px solid #ccc; padding:5px 10px; font-size:11.5px; text-align:center; }
+    table.om-table tr.lbl-row td{ background:#f5f6f8; font-weight:bold; text-transform:uppercase; font-size:9px; letter-spacing:.4px; color:#666; border-bottom:none; padding-bottom:2px; }
+    table.om-table tr.val-row td{ font-weight:700; font-size:13px; border-top:none; padding-top:2px; color:#0b1640; }
+    .om-nb{ margin:8px 0; font-size:9.5px; color:#555; font-style:italic; background:#fff8f0; border-left:2px solid #eb6834; padding:4px 8px; }
+    .om-visas-label{ text-align:center; font-weight:bold; text-transform:uppercase; font-size:10.5px; letter-spacing:.5px; margin:10px 0 4px; }
     table.om-visas{ width:100%; border-collapse:collapse; }
-    table.om-visas th{ background:var(--bg-soft); border:1px solid var(--border); padding:7px; font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--text-muted); font-weight:600; }
-    table.om-visas td{ border:1px solid var(--border); height:62px; vertical-align:top; }
-    .om-footer{ margin-top:26px; text-align:center; font-size:9.5px; color:var(--text-muted); border-top:1px solid var(--border); padding-top:10px; }
-    .om-footer .gen{ opacity:.6; }
-    @media print{ a{ display:none; } body{ padding:0; } }
-  </style></head><body><div class="sheet">
-    <div class="om-letterhead">
-      <div class="om-brand"><img src="${LOGO_POULTRADE}" alt="Poultrade"><div class="om-brand-text"><b>POULTRADE SARL</b><span>Commerce Général — Import / Export</span></div></div>
-      <div class="om-meta"><b>Dakar, le ${fmtDateFR(o.dateCreation)}</b>Référence ${ref}</div>
+    table.om-visas th{ border:1px solid #ccc; padding:4px; font-size:9px; text-transform:uppercase; color:#666; }
+    table.om-visas td{ border:1px solid #ccc; height:46px; }
+    .om-footer{ margin-top:10px; text-align:center; font-size:8.5px; color:#888; border-top:1px solid #ddd; padding-top:5px; }
+    @media print{ a{ display:none; } }
+  </style></head><body>
+    <div class="om-head">
+      <div class="om-head-left"><img src="${LOGO_POULTRADE}" alt="Poultrade"><div class="om-head-co"><b>POULTRADE SARL</b><span>Commerce Général — Import / Export</span></div></div>
+      <div class="om-head-right">Dakar, le ${fmtDateFR(o.dateCreation)}</div>
     </div>
-    <div class="om-titlebar"><h1>ORDRE DE MISSION</h1></div>
-    <div class="om-section-label">Période &amp; destination</div>
+    <div class="om-title">ORDRE DE MISSION</div>
     <div class="om-grid">
-      <div class="om-field"><div class="om-field-label">Date de départ</div><div class="om-field-value">${weekdayFR(o.dateDepart)} ${fmtDateFR(o.dateDepart)}</div></div>
-      <div class="om-field"><div class="om-field-label">Date de retour</div><div class="om-field-value">${weekdayFR(o.dateRetour)} ${fmtDateFR(o.dateRetour)}</div></div>
-      <div class="om-field span-2"><div class="om-field-label">Zone</div><div class="om-field-value">${escapeHtml(o.zone||'—')}</div></div>
-      <div class="om-field span-2"><div class="om-field-label">Motif de la mission</div><div class="om-field-value">${escapeHtml(o.motif||'—')}</div></div>
+      <div class="om-row"><b class="lbl">Date de départ</b><div class="val">${weekdayFR(o.dateDepart)} ${fmtDateFR(o.dateDepart)}</div></div>
+      <div class="om-row"><b class="lbl">Date de retour</b><div class="val">${weekdayFR(o.dateRetour)} ${fmtDateFR(o.dateRetour)}</div></div>
+      <div class="om-row full"><b class="lbl">Zone</b><div class="val">${escapeHtml(o.zone||'—')}</div></div>
+      <div class="om-row full"><b class="lbl">Motif de la mission</b><div class="val">${escapeHtml(o.motif||'—')}</div></div>
     </div>
-    <div class="om-section-label">Personnel &amp; véhicule</div>
     <div class="om-grid cols-3">
-      <div class="om-field"><div class="om-field-label">Commercial</div><div class="om-field-value">${escapeHtml((commercial?commercial.nom:'—')).toUpperCase()}</div></div>
-      <div class="om-field"><div class="om-field-label">Chauffeur</div><div class="om-field-value">${escapeHtml((o.chauffeurNom||'—')).toUpperCase()}</div></div>
-      <div class="om-field"><div class="om-field-label">N° véhicule</div><div class="om-field-value">${escapeHtml(o.vehiculeImmat||'—')}</div></div>
+      <div class="om-row"><b class="lbl">Commercial</b><div class="val">${escapeHtml((commercial?commercial.nom:'—')).toUpperCase()}</div></div>
+      <div class="om-row"><b class="lbl">Chauffeur</b><div class="val">${escapeHtml((o.chauffeurNom||'—')).toUpperCase()}</div></div>
+      <div class="om-row"><b class="lbl">N° véhicule</b><div class="val">${escapeHtml(o.vehiculeImmat||'—')}</div></div>
     </div>
-    <div class="om-section-label">Frais de mission</div>
-    <table class="om-frais"><thead><tr><th>Libellé</th><th class="num">Montant</th></tr></thead><tbody>
-      ${fraisRowsHTML || '<tr><td colspan="2" style="color:var(--text-muted);">Aucun frais renseigné.</td></tr>'}
-      <tr class="om-total"><td>TOTAL FRAIS</td><td class="num">${fmtFCFA(totalFrais)}</td></tr>
-    </tbody></table>
-    <div class="om-section-label">Chargement &amp; marchandise</div>
-    <div class="om-kpis">
-      <div class="om-kpi"><div class="k-label">Capacité</div><div class="k-value">${escapeHtml(o.capacite||'—')}</div></div>
-      <div class="om-kpi"><div class="k-label">Chargement</div><div class="k-value">${escapeHtml(o.chargement||'—')}</div></div>
-      <div class="om-kpi"><div class="k-label">Montant marchandise</div><div class="k-value">${fmtFCFA(o.montantTotal||0)}</div></div>
-    </div>
-    <div class="om-note">NB : les taxes municipales seront les seuls frais supplémentaires acceptés avec pièces justificatives (reçus).</div>
+    <div class="om-frais-title">Frais de mission</div>
+    <table class="om-frais">
+      ${fraisRowsHTML || '<tr><td colspan="2" style="color:#888;">Aucun frais renseigné.</td></tr>'}
+    </table>
+    <div class="om-frais-total"><span>TOTAL FRAIS</span><span>${fmtFCFA(totalFrais)}</span></div>
+    <table class="om-table">
+      <tr class="lbl-row"><td>Capacité</td><td>Chargement</td><td>Montant marchandise</td></tr>
+      <tr class="val-row"><td>${escapeHtml(o.capacite||'—')}</td><td>${escapeHtml(o.chargement||'—')}</td><td>${fmtFCFA(o.montantTotal||0)}</td></tr>
+    </table>
+    <div class="om-nb">NB : les taxes municipales seront les seuls frais supplémentaires acceptés avec pièces justificatives (reçus).</div>
     <div class="om-visas-label">Visas</div>
     <table class="om-visas"><thead><tr><th>L'intéressé</th><th>Chef de Dép./Service</th><th>Responsable RH</th><th>Trésorier</th></tr></thead><tbody><tr><td></td><td></td><td></td><td></td></tr></tbody></table>
-    <div class="om-footer">Poultrade SARL Commerce Général Import-Export km4, Rue N°4 BCCD<br>NINEA 002425652 2G2 RC : SN DKR 2004 B 14809 BP : 4399- Dakar Tél. : 338597979 Fax : 8320512<br><span class="gen">Document généré avec DOXAL RTM</span></div>
-  </div><script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script></body></html>`); w.document.close(); }
+    <div class="om-footer">Poultrade SARL Commerce Général Import-Export km4, Rue N°4 BCCD<br>NINEA 002425652 2G2 RC : SN DKR 2004 B 14809 BP : 4399- Dakar Tél. : 338597979 Fax : 8320512<br><span style="opacity:.6;">Document généré avec DOXAL RTM</span></div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };<\/script></body></html>`); w.document.close(); }
 function missionsApprouveesVisiblesFor(user){ return ordresMissionVisiblesFor(user).filter(o=>o.statut==='approuve'); }
 function missionAnalytics(o){
   const depenses = totalFraisOrdre(o);

@@ -1933,7 +1933,10 @@ function navFor(user){
   }
   if(user.role==='logistique'){
     return [
+      {r:'#/frigo', l:'Clients avec frigo', i:'fridge'},
+      {r:'#/carte', l:'Carte clients', i:'map'},
       {r:'#/ordres-mission', l:'Ordres de mission', i:'route'},
+      {r:'#/rapport-missions', l:'Rapport des missions', i:'chart'},
     ];
   }
   return [
@@ -2032,7 +2035,7 @@ async function forceAppUpdate(){
 }
 
 function renderRoute(content, user, route){
-  if(user.role==='logistique' && route!=='#/ordres-mission'){ content.innerHTML = `<div class="empty-state">Accès réservé aux ordres de mission.</div>`; return; }
+  if(user.role==='logistique' && !['#/frigo','#/carte','#/ordres-mission','#/rapport-missions'].includes(route)){ content.innerHTML = `<div class="empty-state">Accès réservé aux ordres de mission, à la carte clients, aux clients avec frigo et au rapport des missions.</div>`; return; }
   if(route==='#/tournee') return renderTournee(content, user);
   if(route==='#/historique') return renderHistorique(content, user);
   if(route==='#/prospects') return renderJournalProspects(content, user);

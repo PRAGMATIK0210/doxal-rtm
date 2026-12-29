@@ -2312,14 +2312,25 @@ function isClientComptoir(c){ /* Les comptes comptoir (ventes sans client identi
   for(const g of parGroupe.values()){
     const candidats = clientsByCode.get(g.code) || [];
     if(!candidats.length){ clientsIntrouvables.add(g.code + (g.nomClient?(' — '+g.nomClient):'')); continue; }
-    if(!g.commercialId && g.centreCoutNom) commerciauxNonReconnus.add(g.centreCoutNom);
     let client = candidats[0];
+    let clientAmbigu = false;
     if(candidats.length > 1){
       const correspondants = g.commercialId ? candidats.filter(c=>clientHasCommercial(c, g.commercialId)) : [];
       if(correspondants.length===1) client = correspondants[0];
-      else clientsAmbigus.add(g.code + (g.nomClient?(' — '+g.nomClient):'') + (g.centreCoutNom?(' ('+g.centreCoutNom+')'):''));
+      else { clientAmbigu = true; clientsAmbigus.add(g.code + (g.nomClient?(' — '+g.nomClient):'') + (g.centreCoutNom?(' ('+g.centreCoutNom+')'):'')); }
     }
-    groupes.push({ clientId: client.id, clientNom: client.nom, date: g.date, factures: g.factures, total: g.factures.reduce((s,f)=>s+f.total,0), commercialId: g.commercialId, centreCoutNom: g.centreCoutNom });
+    // Centre de coût non reconnu (ou absent) : si ce client n'a qu'un seul commercial habituel (pas
+    // de partage possible), on lui attribue la vente par défaut, comme avant — sans risque de se
+    // tromper puisqu'il n'y a qu'un candidat possible. Si le client est partagé entre plusieurs
+    // commerciaux, ou si son identité elle-même reste ambiguë (code partagé non tranché), on laisse
+    // la vente non attribuée plutôt que de deviner.
+    let resolvedCommercialId = g.commercialId;
+    if(!resolvedCommercialId && !clientAmbigu){
+      const commerciauxClient = clientCommerciaux(client);
+      if(commerciauxClient.length===1) resolvedCommercialId = commerciauxClient[0];
+    }
+    if(!resolvedCommercialId && g.centreCoutNom) commerciauxNonReconnus.add(g.centreCoutNom);
+    groupes.push({ clientId: client.id, clientNom: client.nom, date: g.date, factures: g.factures, total: g.factures.reduce((s,f)=>s+f.total,0), commercialId: resolvedCommercialId, centreCoutNom: g.centreCoutNom });
   }
   /* Un prospect sans code peut voir sa vente facturée côté ERP sous un compte comptoir générique, faute de code client au moment de la facturation. Sans ce rapprochement, la même vente serait comptée deux fois : une fois via la vente déclarée sur le terrain par le commercial (en attente de création de compte), une seconde fois via l'import, côté compte comptoir. On recherche donc, pour chaque facture d'un compte comptoir, un prospect du même commercial avec une vente déjà enregistrée le même jour pour exactement le même montant ; si un seul correspond, la facture lui est réattribuée au lieu du compte comptoir. Si plusieurs prospects du même commercial ont déclaré le même montant le même jour, impossible de trancher sans le nom du client (non fourni ici) : la facture reste alors sur le compte comptoir et le cas est signalé pour vérification manuelle. */ const prospectsParCle = new Map(); for(const c of APP.clients.values()){ if(c.code || (c.statut!=='a_valider' && c.statut!=='prospect')) continue; for(const v of APP.visites.values()){ if(v.clientId!==c.id || v.statut!=='vendu') continue; const key = v.commercialId+'|'+v.date; if(!prospectsParCle.has(key)) prospectsParCle.set(key, []); prospectsParCle.get(key).push({ clientId: c.id, clientNom: c.nom, visiteId: v.id, montant: v.montantTotal }); } } const prospectsDejaUtilises = new Set(); const facturesAmbigues = []; const groupesReattribues = []; for(const g of groupes){ const clientComptoir = APP.clients.get(g.clientId); if(!clientComptoir || !isClientComptoir(clientComptoir) || !g.commercialId) continue; const candidatsCle = prospectsParCle.get(g.commercialId+'|'+g.date) || []; const restantes = []; for(const f of g.factures){ const correspondants = candidatsCle.filter(p=>!prospectsDejaUtilises.has(p.visiteId) && Math.abs(p.montant - f.total) < 1); if(correspondants.length===1){ const p = correspondants[0]; prospectsDejaUtilises.add(p.visiteId); groupesReattribues.push({ clientId: p.clientId, clientNom: p.clientNom, date: g.date, factures: [f], total: f.total, commercialId: g.commercialId, centreCoutNom: g.centreCoutNom, reattribueDepuisComptoir: true }); }else if(correspondants.length>1){ facturesAmbigues.push({ date: g.date, commercialId: g.commercialId, montant: f.total, factureNumero: f.numero, candidats: correspondants.map(p=>p.clientNom) }); restantes.push(f); }else{ restantes.push(f); } } g.factures = restantes; g.total = restantes.reduce((s,ff)=>s+ff.total, 0); } groupes.push(...groupesReattribues); const dates = [...new Set(factures.map(f=>f.date))].sort();
   return { groupes, dates, minDate: dates[0], maxDate: dates[dates.length-1], clientsIntrouvables: [...clientsIntrouvables], commerciauxNonReconnus: [...commerciauxNonReconnus], clientsAmbigus: [...clientsAmbigus], facturesAmbigues, nbReattribuees: groupesReattribues.length };

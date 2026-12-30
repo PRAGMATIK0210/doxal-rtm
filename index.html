@@ -2260,6 +2260,18 @@ function isClientComptoir(c){ /* Les comptes comptoir (ventes sans client identi
   }
   if(!sheetName) throw new Error('Colonne "Code de compte du client" introuvable dans ce fichier — format inattendu.');
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {defval:null});
+  // Le nom de la colonne « centre de coût » varie selon les exports ERP (ex : "Centre de coût"
+  // seul, ou "Nom du centre de coût") : on repère la bonne colonne par son contenu normalisé
+  // plutôt que par un intitulé exact, pour ne pas silencieusement perdre cette information si le
+  // libellé diffère légèrement d'un export à l'autre.
+  function normEnTete(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,''); }
+  let centreCoutKey = null;
+  if(rows.length){
+    for(const k of Object.keys(rows[0])){
+      const nk = normEnTete(k);
+      if(nk.includes('centre') && nk.includes('cout')){ centreCoutKey = k; break; }
+    }
+  }
   const facturesMap = new Map();
   for(const r of rows){
     const code = (r['Code de compte du client']||'').toString().trim();
@@ -2268,9 +2280,9 @@ function isClientComptoir(c){ /* Les comptes comptoir (ventes sans client identi
     const dateIso = excelDateToISO(r['Date']);
     if(!dateIso) continue;
     const key = numero+'|'+code;
-    if(!facturesMap.has(key)) facturesMap.set(key, { numero, code, date: dateIso, nomClient: r['Nom du client']||'', centreCout: (r['Nom du centre de coût']||'').toString().trim(), lignes: [], total: 0 });
+    if(!facturesMap.has(key)) facturesMap.set(key, { numero, code, date: dateIso, nomClient: r['Nom du client']||'', centreCout: (centreCoutKey ? (r[centreCoutKey]||'') : '').toString().trim(), lignes: [], total: 0 });
     const f = facturesMap.get(key);
-    if(!f.centreCout && r['Nom du centre de coût']) f.centreCout = r['Nom du centre de coût'].toString().trim();
+    if(!f.centreCout && centreCoutKey && r[centreCoutKey]) f.centreCout = r[centreCoutKey].toString().trim();
     const qte = Number(r['Quantité'])||0;
     const prix = Number(r['Prix'])||0;
     const valeurBrute = Number(r['Valeur']);

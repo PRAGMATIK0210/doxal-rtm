@@ -807,6 +807,23 @@ function produitNom(id){
   const legacy = APP.produits.get(id);
   return legacy ? legacy.nom : id;
 }
+// Catégorisation fine des produits vendus (ventes importées de l'ERP avec détail produit par ligne de
+// facture), utilisée par le "Suivi produit" (voir renderSuiviProduits) : les catégories froid/frais
+// (glace, surgelé, charcuterie, yaourt & fromage) proviennent du fichier de référence produits fourni
+// par Poultrade ; tout produit vendu dont le nom ne correspond à aucune entrée de ce fichier est
+// considéré par défaut comme "sec", conformément à la consigne métier.
+const CATEGORIES_PRODUIT = [
+  {id:'glace', nom:'Glaces'},
+  {id:'surgele', nom:'Surgelés'},
+  {id:'charcuterie', nom:'Charcuterie'},
+  {id:'yaourt_fromage', nom:'Yaourts & fromages'},
+  {id:'sec', nom:'Sec (autres)'},
+];
+function normProduitNom(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+}
+const PRODUIT_CATEGORIE_MAP = {"FRIZZZ SKIMO VANILLE 70 ML 50":"glace","FRIZZZ SKIMO FRAISE 70 ML 50":"glace","FRIZZZ SKIMO CHOCOLAT 70 ML 50":"glace","ESKIMO VANILLE CACAHUETE 70 GR X 45 PCS":"glace","ESKIMO CHOCOLAT 106 ML X 45 PCS":"glace","ESKIMO FRAISE 106 ML X 45 PCS":"glace","ESKIMO VANILLE 106 ML X 45 PCS":"glace","FRIZZZ KREM VANILLE 70 X 85 ML":"glace","FRIZZZ KREM FRAISE 70 X 85 ML":"glace","FRIZZZ KREM CHOCOLAT 70 X 85 ML":"glace","FRIZZZ KREM VANILLE 50 X 160 ML":"glace","FRIZZZ KREM FRAISE 50 X 160 ML":"glace","FRIZZZ KREM CHOCOLAT 50 X 160 ML":"glace","FRIZZZ CREMITTO CHOCOLAT 30 GR 60":"glace","FRIZZZ CREMITTO FRAISE 30 GR 60":"glace","FRIZZZ CREMITTO VANILLE 30 GR 60":"glace","FRIZZ CREAMY CHOCOLAT 60 X 60 GRS":"glace","FRIZZ CREAMY FRAISE 60 X 60 GRS":"glace","FRIZZ CREAMY VANILLE 60 X 60 GRS":"glace","FRIZZ SUNDAE POT VANILLE COULIS CARAMEL 20 X 250 ML":"glace","FRIZZ SUNDAE POT VANILLE COULIS CHOCOLAT 20 X 250 ML":"glace","FRIZZ SUNDAE POT VANILLE COULIS FRAISE 20 X 250 ML":"glace","FRIZZZ DUO MAXI VANILLE CHOCOLAT 90 GRS X 35":"glace","FRIZZZ DUO MAXI VANILLE FRAISE 90 GRS X 35":"glace","FRIZZZ GOLD VANILLE 2 L X 4":"glace","GOLD VANILLE CHOCOLAT 2 L X 4":"glace","GOLD VANILLE FRAISE 2 L X 4":"glace","FRIZZZ GOLD CARAMEL 1 L X 8":"glace","FRIZZZ GOLD CARAMEL 500 ML X 15":"glace","FRIZZZ GOLD CHOCOLAT 1 L X 8":"glace","FRIZZZ GOLD CHOCOLAT 5 L":"glace","FRIZZZ GOLD CHOCOLAT 5 L SENSATION CHOCOLAT":"glace","FRIZZZ GOLD CHOCOLAT 500 ML X 15":"glace","FRIZZZ GOLD COCO 1 L X 8":"glace","FRIZZZ GOLD COCO 5 L":"glace","FRIZZZ GOLD FRAISE 1 L X 8":"glace","FRIZZZ GOLD FRAISE 5 L":"glace","FRIZZZ GOLD FRAISE 500 ML X 15":"glace","FRIZZZ GOLD VANILLE CHOCOLAT 1 L X 8":"glace","FRIZZZ GOLD VANILLE FRAISE 1 L X 8":"glace","FRIZZZ GOLD VANILLE 1 L X 8":"glace","FRIZZZ GOLD VANILLE 5 L":"glace","FRIZZZ GOLD VANILLE 5 L SENSATION ARACHIDE":"glace","FRIZZZ GOLD VANILLE 500 ML X 15":"glace","STRACCIATELLA VANILLE SEAU 5 L":"glace","FRIZZZ LOLLIPOP BLUE BUBBLE GUM 40 GRS X 60 PCS":"glace","FRIZZZ LOLLIPOP BUBBLE GUM FRAISE 40 GRS X 45 PCS":"glace","FRIZZZ LOLLIPOP BUBBLE GUM FRAISE 40 GRS X 60 PCS":"glace","FRIZZZ MAXI POT CHOCOLAT 250 ML X 20":"glace","FRIZZZ MAXI POT FRAISE 250 ML X 20":"glace","FRIZZZ MAXI POT VANILLE 250 ML X 20":"glace","FRIZZZ PTIT POT CARAMEL 125 ML X 40":"glace","FRIZZZ PTIT POT CHOCOLAT 125 ML X 40":"glace","FRIZZZ PTIT POT CHOCOLAT 150 ML X 36 PC":"glace","FRIZZZ PTIT POT COCO 125 ML X 40":"glace","FRIZZZ PTIT POT FRAISE 125 ML X 40":"glace","FRIZZZ PTIT POT VANILLE 125 ML X 40":"glace","FRIZZZ PTIT POT VANILLE 150 ML X 36 PC":"glace","FRIZZZ ROYAL CARAMEL 500 ML X 16":"glace","FRIZZZ ROYAL CHOCOLAT 500 ML X 16":"glace","FRIZZZ ROYAL CHOCOLAT 500 ML X 16 PC":"glace","FRIZZZ ROYAL COCO 500 ML X 16":"glace","FRIZZZ ROYAL FRAISE 500 ML X 16":"glace","FRIZZZ ROYAL FRAISE 500 ML X 16 PC":"glace","FRIZZZ ROYAL VANILLE 500 ML X 16":"glace","FRIZZZ ROYAL VANILLE 500 ML X 16 PC":"glace","BOUNTY BARRE GLACE 39 1 G X 50 1 ML X 24":"glace","MARS BARRE GLACE 41 8 G X 51 ML X 24":"glace","SNICKER BARRE GLACE 6 X 45 6 G X 301 8 ML":"glace","TWIX BARRE GLACE 6 X 34 2 G X 258 6 ML":"glace","TWIX BARRE GLACE 40 G X 50 ML X 24":"glace","SNICKERS BARRE GLACE 48 G X 53 ML X 24":"glace","MARS BARRE GLACE 6 X 40 G X 297 ML":"glace","BOUNTY BARRE GLACE 6 X 39 1 G X 300 6 ML":"glace","FRIZZZ SENSATION POT CARAMEL 320 ML X 16":"glace","FRIZZZ SENSATION POT CHOCOLAT 320 ML X 16":"glace","FRIZZZ SENSATION POT FRAISE 320 ML X 16":"glace","FRIZZZ SENSATION POT GIANDUJA 320 ML X 16":"glace","FRIZZZ SENSATION POT VANILLE 320 ML X 16":"glace","FRIZZZ SENSATION SEAU CARAMEL 1 L X 8":"glace","FRIZZZ SENSATION SEAU CHOCOLAT 1 L X 8":"glace","FRIZZZ SENSATION SEAU FRAISE 1 L X 8":"glace","FRIZZZ SENSATION SEAU GIANDUJA 1 L X 8":"glace","FRIZZZ SENSATION SEAU VANILLE 1 L X 8":"glace","BOITE SENSATION VANILLE X4":"glace","BOITE SENSATION CHOCOLAT X4":"glace","BOITE SENSATION CARAMEL X4":"glace","BOITE SENSATION COOKIES X4":"glace","BOITE SENSATION MINI VANILLE X6":"glace","BOITE SENSATION MINI CHOCOLAT X6":"glace","BOITE SENSATION MINI CARAMEL X6":"glace","BOITE SENSATION MINI COOKIES X6":"glace","SENSATION CHOCOLAT COOKIES CHOCO 120 ML X 20":"glace","SENSATION CHOCOLAT CHOCOLAT 120 ML X 20":"glace","SENSATION VANILLE CARAMEL 120 ML X 20":"glace","SENSATION VANILLE COOKIES CREAM 120 ML X 20":"glace","SENSATION VANILLE CHOCOLAT 120 ML X 20":"glace","MINI SENSATION CHOCOLAT COOKIES CHOCO 60 ML 36":"glace","MINI SENSATION CHOCOLAT CHOCOLAT 60 ML 36":"glace","MINI SENSATION VANILLE CARAMEL 60 ML 36":"glace","MINI SENSATION VANILLE COOKIES CREAM 60ML 36":"glace","MINI SENSATION VANILLE CHOCOLAT 60 ML 36":"glace","TOP TOP CHOCOLAT 40 GRS X 60 PCS":"glace","TOP TOP FRAISE 40 GRS X 60 PCS":"glace","TOP TOP VANILLE 40 GRS X 60 PCS":"glace","FRIZZZ KREM VANILLE 85ML 4 30":"glace","FRIZZZ KREM FRAISE 85ML 4 30":"glace","FRIZZZ KREM CHOCOLAT 85ML 4 30":"glace","YOGGI FRAISE 85 ML X 4 X 30 EXP":"glace","YOGGI VANILLE 85 ML X 4 X 30 EXP":"glace","YOGGI COCO ANANAS 85 ML X 4 X 30 EXP":"glace","YOGGI COCO ANANAS 85 ML X 70":"glace","YOGGI FRAISE 100 ML X 90 EXP":"glace","YOGGI FRAISE 85 ML X 70":"glace","YOGGI VANILLE 100 ML X 90 EXP":"glace","YOGGI VANILLE 85 ML X 70":"glace","DELISOOW VANILLE 1 KG":"yaourt_fromage","DELISOOW NATURE 1 KG":"yaourt_fromage","DELISOOW VANILLE 4 5 KG":"yaourt_fromage","DELISOOW VANILLE 100 GR X 50":"yaourt_fromage","DELISOOW VANILLE 250 GR X 20":"yaourt_fromage","DELISOOW VANILLE 500 GR X 8":"yaourt_fromage","DELISOOW SACHET FRAISE 100G X 50":"yaourt_fromage","DELISOOW SACHET VANILLE 80G X 50":"yaourt_fromage","DELISOOW SACHET VANILLE 220G X 20":"yaourt_fromage","DELISOOW SACHET VANILLE 450G X 8":"yaourt_fromage","DELISOOW SACHET FRAISE 80G X 50":"yaourt_fromage","YAOURT DELISOOW 100 G VANILLE FRAISE PACK DE 12":"yaourt_fromage","DADOO VANILLE BISCUIT 80 GR":"yaourt_fromage","DADOO BANANE FRAISE 80 GR":"yaourt_fromage","DADOO FRAISE 80 GR":"yaourt_fromage","DELILAIT LABNEH POT 500 GR":"yaourt_fromage","DELISOOW TIAKRY POT 400 GR":"yaourt_fromage","DELISOOW TIAKRY SACHET 200 GR 20":"yaourt_fromage","DELISOOW SACHET NATURE SUCRE 80G X 50":"yaourt_fromage","DELISSOW NATURE SUCRE SACHET 100 GRS X 50":"yaourt_fromage","DELISSOW NATURE SUCRE SACHET 500 GRS X 8":"yaourt_fromage","DELISOOW SACHET NATURE SUCRE 450G X 8":"yaourt_fromage","YOGGI A BOIRE COCO 145 G X 6":"yaourt_fromage","YOGGI A BOIRE COCO ANANAS 145 G X 6":"yaourt_fromage","YOGGI A BOIRE COCO ANANAS 150G X 4":"yaourt_fromage","YOGGI A BOIRE PASSION 145 G X 6":"yaourt_fromage","YOGGI A BOIRE VANILLE 145 G X 6":"yaourt_fromage","DELISOOW POT VANILLE 125G X 6":"yaourt_fromage","DELISOOW POT NATURE 125G X 6":"yaourt_fromage","DELISOOW POT NATURE SUCREE 125G X 6":"yaourt_fromage","DELISOOW POT FRAISE 125G X 6":"yaourt_fromage","YOGGI A BOIRE PASSION 150G X 4":"yaourt_fromage","YOGGI A BOIRE COCO 150G X 4":"yaourt_fromage","YOGGI A BOIRE FRAISE 150G X 4":"yaourt_fromage","YOGGI A BOIRE VANILLE 150G X 4":"yaourt_fromage","FROMADOR EMMENTAL 3 2 KG":"yaourt_fromage","FROMADOR EMMENTAL 1 KG":"yaourt_fromage","FROMADOR EMMENTAL 500 GR":"yaourt_fromage","FROMADOR EMMENTAL 180 GR":"yaourt_fromage","FROMADOR EMMENTAL 100 BLOC":"yaourt_fromage","FROMADOR EMMENTAL 100 BLOC DECOUPE":"yaourt_fromage","FROMADELLI EDAM RAPE 100 GR X 12":"yaourt_fromage","FROMADELLI EMMENTAL 175GR X 12":"yaourt_fromage","FROMADELLI EMMENTAL RAPEE100 GR X12":"yaourt_fromage","FROMADELLI GOUDA RAPE 100 GR X 12":"yaourt_fromage","FROMADOR GOUDA 100 BLOC":"yaourt_fromage","FROMADOR EDAM 100 BLOC":"yaourt_fromage","FROMADOR GOUDA 100 BLOC DECOUPE":"yaourt_fromage","MOZARELLA BLOC 100":"yaourt_fromage","MOZARELLA BLOC 45":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT EMMENTAL 1 0 KG":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT EMMENTAL 3 0 KG":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT EMMENTAL 500 GR":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT EMMENTAL 180 GR":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT MOZZARELLA 1 0 KG":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT MOZZARELLA 180 GR":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT MOZZARELLA 500 GR":"yaourt_fromage","FROMADOR SPECIAL PIZZA GOUT MOZZARELLA 3 0 KG":"yaourt_fromage","JOY LAIT AROMATISE BANANE 500 ML X 18":"yaourt_fromage","JOY LAIT AROMATISE CHOCOLAT 500 ML X 18":"yaourt_fromage","JOY LAIT AROMATISE FRAISE 500 ML X 18":"yaourt_fromage","JOY LAIT AROMATISE VANILLE 500 ML X 18":"yaourt_fromage","JOY LAIT ENTIER NATUREL 500 ML X 18":"yaourt_fromage","CANDIA CREME UHT LIAISON CUISSON 18 12X1L":"yaourt_fromage","CANDIA CREME UHT MULTI RECETTE 12 24X20 CL":"yaourt_fromage","CANDIA CREME UHT MULTI RECETTE 30 12X1L":"yaourt_fromage","CANDIA CREME UHT MULTI RECETTE 30 24X20 CL":"yaourt_fromage","CANDIA CREME UHT SPECIAL FOISONNEMENT 35 1 12X1L":"yaourt_fromage","FETA AOP LIMNOS 1KG":"yaourt_fromage","FETA AOP LIMNOS 400G":"yaourt_fromage","HALLOUMI 200G EPICERIE FINE":"yaourt_fromage","CREME LIQUIDE NATA INER 35 12X1L":"yaourt_fromage","SAUCISSON DE BOEUF AIL 1 KG":"charcuterie","SAUCISSON DE BOEUF AIL 470 GR":"charcuterie","SAUCISSON DE BOEUF AIL 320 GR":"charcuterie","SAUCISSON DE BOEUF AIL 160 GR":"charcuterie","SAUCISSON DE BOEUF OLIVES 1 KG":"charcuterie","SAUCISSON DE BOEUF OLIVES 450 GR":"charcuterie","SAUCISSON DE BOEUF OLIVES 200 GR":"charcuterie","SAUCISSON DE BOEUF PIQUANT 1 KG":"charcuterie","SAUCISSON DE BOEUF PIQUANT 450 GR":"charcuterie","SAUCISSON DE BOEUF PIQUANT 200 GR":"charcuterie","SAUCISSON DE BOEUF THIOSSANE 1 KG":"charcuterie","SAUCISSON DE BOEUF THIOSSANE 1 10 KG":"charcuterie","SAUCISSON DE BOEUF THIOSSANE 500 G":"charcuterie","SAUCISSON DE BOEUF THIOSSANE 120 G":"charcuterie","SAUCISSON DE BOEUF PIQUANT THIOSSANE 1 KG":"charcuterie","SAUCISSON DE BOEUF PIQUANT THIOSSANE 500 GR":"charcuterie","MORTADELLE POULET NATURE 1 8 KG":"charcuterie","MORTADELLE POULET PIMENT 1 8 KG":"charcuterie","MORTADELLE POULET OLIVE 1 8 KG":"charcuterie","MORTADELLE B UF NATURE 1 8 KG":"charcuterie","JAMBON DE B UF BLOC 3 20 KG":"charcuterie","JAMBON DE B UF BLOC 6 20 KG":"charcuterie","JAMBON DE B UF FUME 1 30 KG":"charcuterie","JAMBON DE BOEUF TRANCHE 100 GR SV":"charcuterie","JAMBON DE BOEUF 500 GR SV":"charcuterie","JAMBON DE BOEUF FUME 100 GR SV":"charcuterie","SAUCISSON DE POULET 1 KG":"charcuterie","SAUCISSON DE POULET 470 GR":"charcuterie","SAUCISSON DE POULET 320 GR":"charcuterie","SAUCISSON DE POULET 160 GR":"charcuterie","SAUCISSON DE POULET OLIVES 1 KG":"charcuterie","SAUCISSON DE POULET OLIVES 450 GR":"charcuterie","SAUCISSON DE POULET OLIVES 200 GR":"charcuterie","SAUCISSON DE POULET PIQUANT 1 KG":"charcuterie","SAUCISSON DE POULET PIQUANT 450 GR":"charcuterie","SAUCISSON DE POULET PIQUANT 200 GR":"charcuterie","SAUCISSON DE POULET THIOSSANE 1 KG":"charcuterie","SAUCISSON DE POULET THIOSSANE 1 10 KG":"charcuterie","SAUCISSON DE POULET THIOSSANE 500 G":"charcuterie","SAUCISSON DE POULET THIOSSANE 120 G":"charcuterie","SAUCISSON DE POULET TRADITION PIQUANT 1 KG":"charcuterie","SAUCISSON DE POULET TRADITION PIQUANT 500 GR":"charcuterie","JAMBON DE POULET BLOC 3 20 KG":"charcuterie","JAMBON DE POULET FUME 1 30 KG":"charcuterie","SAUCISSON DE POULET 5 X 70 GRS":"charcuterie","SAUCISSON DE POULET 100 G SV":"charcuterie","SAUCISSON DE POULET OLIVES 100 GR SV":"charcuterie","SAUCISSON DE POULET PIQUANT 100 GR SV":"charcuterie","JAMBON DE POULET NATURE 100 GR SV":"charcuterie","JAMBON DE POULET FUME 100 GR SV":"charcuterie","SAUCISSON DE B UF 5 X 70 GRS":"charcuterie","LUNCHEON MEAT BOEUF 320 G":"charcuterie","LUNCHEON POULET 320 G":"charcuterie","ALLANA T S 20 KG 41":"surgele","ALLANA F Q 20 KG 105":"surgele","ALLANA T L 18 KG 31":"surgele","ALLANA F Q 18 KG 106":"surgele","ALLANA T F 20 KG 42":"surgele","ALLANA S S 20 KG 44":"surgele","ALLANA R S 20 KG 45":"surgele","ALLANA TRIMMINGS 28 KG":"surgele","ALLANA TRIMMINGS 24 KG":"surgele","IAF TRIMMINGS 20 KG 105":"surgele","HOT DOG DE POULET DAARA BARQUETTE 340 GRS":"surgele","SAUCISSE DE POULET HOT DOG LE BON 340GR X 24":"surgele","IAF F Q 20 KG 105":"surgele","IAF TS 20 KG 41":"surgele","IAF TF 20 KG 42":"surgele","IAF SS 20 KG 44":"surgele","BLANC DE POULET DAARA 1 KG":"surgele","NUGGETS 10 X 750 G":"surgele","NUGGETS DE POULET DAARA 1 KG":"surgele","NUGGETS DE POULET DAARA BARQUETTE 300 GR":"surgele","AL TAMAM TRIMMINGS 28 KG":"surgele","SHIPPING MARK TRIMMINGS 28 KG":"surgele","IAF TRIMMINGS 28 KG":"surgele","FOIE IMPORTE":"surgele","DAARA T L 20 KG 31":"surgele","DAARA T S 20 KG 41":"surgele","DAARA T F 20 KG 42":"surgele","DAARA T S 20 KG 44":"surgele","DAARA R S 20 KG 45":"surgele","DAARA F Q 20 KG 105":"surgele","AL AMMAR T L 20 KG 31":"surgele","AL AMMAR T S 20 KG 41":"surgele","AL AMMAR T F 20 KG 42":"surgele","AL AMMAR S S 20 KG 44":"surgele","AL AMMAR R S 20 KG 45":"surgele","AL MANSOUR TRIMMINGS 20 KG":"surgele","VSM DE POULET IMPORT":"surgele","AL AMMAR TRIMMINGS 20 KG":"surgele","CARCASSE DE POULET CONGELEE":"surgele","FRITES BISTRO BELGIQUE 9 9 10 SACS X 1 KG":"surgele","DAMACO FRITES SURGELEES 12X12 4X 2 5KG":"surgele","DAMACO FRITES SURGELEES 7X7 10X 1KG":"surgele","DAMACO FRITES SURGELEES 7X7 4X 2 5KG":"surgele","DAMACO FRITES SURGELEES 9X9 10X 1KG":"surgele","DAMACO FRITES SURGELEES 9X9 4X 2 5KG":"surgele","HAUT DE CUISSE DE POULET CONGELEE VRACS":"surgele","FOIE DE POULET CONGELE VRACS":"surgele","HAUT DE CUISSE DE POULET CONGELEE BARQUETTE":"surgele","HAMBURGER DE B UF 70 GR SACHET":"surgele","HAMBURGER DE B UF VRAC 80 GR 60 EN SACHET CARTON 4 80 KG":"surgele","HAMBURGER DE B UF DUO 30 SACHETS DE 2 X 80 GR CARTON DE 4 80 KG":"surgele","VIANDE HACHEE DE B UF 250 GR":"surgele","VIANDE HACHEE DE B UF 500 GR":"surgele","VIANDE HACHEE DE B UF 5 0 KG":"surgele","BOURGUIGNON SACHET 5 KG":"surgele","FILET DE BOEUF IMPORT AUCHAN":"surgele","VIANDE HACHEE DE B UF 100 IMPORT 2 0 KG":"surgele","BOULETTE DE B UF SUP BARQUETTE 500 GRS":"surgele","HAMBURGER DE B UF 80 GRS SUP BARQUETTE 480 GRS":"surgele","MERGUEZ DE B UF 51 B TRANSP 500 GRS":"surgele","MERGUEZ DE B UF 51 SUP BARQUETTE 500 GRS":"surgele","FOIE EN TRANCHE BARQUETTE":"surgele","BOULETTE DE B UF 20 GR VRAC SACHET DE 2 KILOS":"surgele","PALETOTS DE POULET AVEC PEAU CH":"surgele","PILON DE POULET CONGELE VRACS":"surgele","POULET PAC CONGELE AUCHAN":"surgele","AILES DE POULET CONGELEE VRACS":"surgele","VIANDE HACHEE DE B UF 230 GR":"surgele","VIANDE HACHEE DE B UF 470 GR":"surgele"};
+function categorieProduit(nom){ return PRODUIT_CATEGORIE_MAP[normProduitNom(nom)] || 'sec'; }
 /* Contour simplifié du Sénégal (lng,lat), source : découpage administratif public simplifié. */
 const SENEGAL_OUTLINE = [[-16.7137,13.595],[-17.1261,14.3735],[-17.625,14.7295],[-17.1852,14.9195],[-16.7007,15.6215],[-16.4631,16.135],[-16.1207,16.4557],[-15.6237,16.3693],[-15.1357,16.5873],[-14.5773,16.5983],[-14.0995,16.3043],[-13.4357,16.0394],[-12.8307,15.3037],[-12.1707,14.6168],[-12.1249,13.9947],[-11.9277,13.4221],[-11.5534,13.1412],[-11.4679,12.7545],[-11.5139,12.443],[-11.6583,12.3866],[-12.2036,12.4656],[-12.2786,12.3544],[-12.4991,12.3321],[-13.2178,12.5759],[-13.7005,12.5862],[-15.5485,12.6282],[-15.8166,12.5156],[-16.1477,12.5478],[-16.6775,12.3849],[-16.8415,13.1514],[-15.9313,13.1303],[-15.691,13.2704],[-15.5118,13.2786],[-15.1412,13.5095],[-14.7122,13.2982],[-14.2777,13.2806],[-13.845,13.505],[-14.047,13.7941],[-14.3767,13.6257],[-14.687,13.6304],[-15.0817,13.8765],[-15.3988,13.8604],[-15.6246,13.6236],[-16.7137,13.595]];
 const DAKAR_COORD = {lat:14.6928, lng:-17.4467};
@@ -1909,6 +1926,7 @@ function navFor(user){
       {r:'#/scan', l:'Scanner un client', i:'camera'},
       {r:'#/comptes', l:'Comptes à créer', i:'idcard'},
       {r:'#/activite', l:'Activité générale', i:'journal'},
+      {r:'#/suivi-produits', l:'Suivi produit', i:'tag'},
       {r:'#/prospection', l:'Suivi de la prospection', i:'userplus'},
       {r:'#/superviseurs', l:'Suivi des superviseurs', i:'clipboard'}, {r:'#/chargements', l:'Propositions de chargement', i:'download'},
       {r:'#/pricing-suivi', l:'Suivi du pricing marché', i:'tag'},
@@ -1933,6 +1951,7 @@ function navFor(user){
       {r:'#/tournee', l:'Ma tournée du jour', i:'route'},
       {r:'#/pricing', l:'Pricing marché', i:'tag'},
       {r:'#/activite', l:'Activité générale', i:'journal'},
+      {r:'#/suivi-produits', l:'Suivi produit', i:'tag'},
       {r:'#/prospection', l:'Suivi de la prospection', i:'userplus'},
       {r:'#/superviseurs', l:'Suivi des superviseurs', i:'clipboard'}, {r:'#/chargements', l:'Propositions de chargement', i:'download'},
       {r:'#/pricing-suivi', l:'Suivi du pricing marché', i:'tag'},
@@ -1961,6 +1980,7 @@ function navFor(user){
     {r:'#/pricing', l:'Pricing marché', i:'tag'},
     {r:'#/equipe', l:'Vue équipe', i:'team'},
     {r:'#/dashboard', l:'Tableau de bord', i:'chart'},
+    {r:'#/suivi-produits', l:'Suivi produit', i:'tag'},
     {r:'#/base-clients', l:'Base de données clients', i:'db'},
     {r:'#/frigo', l:'Clients avec frigo', i:'fridge'},
     {r:'#/carte', l:'Carte clients', i:'map'},
@@ -1974,7 +1994,7 @@ const PAGE_TITLES = {
   '#/mes-stats':'Mes statistiques', '#/fiche':'Fiche de suivi superviseur', '#/journal':'Journal d\'activité superviseur', '#/pricing':'Pricing marché', '#/equipe':'Vue équipe',
   '#/dashboard':'Tableau de bord', '#/comptes':'Comptes à créer', '#/activite':'Activité générale', '#/prospection':'Suivi de la prospection',
   '#/superviseurs':'Suivi des superviseurs', '#/scan':'Scanner un client', '#/import-ventes':'Importer les ventes',
-  '#/pricing-suivi':'Suivi du pricing marché', '#/chargements':'Propositions de chargement', '#/ordres-mission':'Ordres de mission', '#/rapport-missions':'Rapport des missions',
+  '#/pricing-suivi':'Suivi du pricing marché', '#/chargements':'Propositions de chargement', '#/ordres-mission':'Ordres de mission', '#/rapport-missions':'Rapport des missions', '#/suivi-produits':'Suivi produit',
 };
 
 function renderShellHTML(user){
@@ -2064,6 +2084,7 @@ function renderRoute(content, user, route){
   if(route==='#/dashboard') return renderDashboard(content, user, {scope:'all'});
   if(route==='#/comptes') return renderComptesAValider(content, user);
   if(route==='#/activite') return renderActiviteGenerale(content, user);
+  if(route==='#/suivi-produits') return renderSuiviProduits(content, user);
   if(route==='#/prospection') return renderSuiviProspection(content, user);
   if(route==='#/superviseurs') return renderSuiviSuperviseurs(content, user);
   if(route==='#/pricing-suivi') return renderSuiviPricing(content, user);
@@ -4485,6 +4506,114 @@ function renderDashboardBody(box, f){
       <td><div style="display:flex;align-items:center;gap:8px;"><div class="progress" style="width:80px;"><div style="width:${r.pct}%;background:${r.pct>=100?'var(--good)':'var(--accent)'}"></div></div><span class="num" style="font-size:11.5px;">${r.pct}%</span></div></td></tr>`).join('')}
   </tbody></table>` : `<div class="empty-state">Aucune donnée pour ce filtre.</div>`;
 }
+function renderSuiviProduits(content, user){
+  content.innerHTML = `
+    ${demoBannerHTML()}
+    <div class="page-head">
+      <div><h1>Suivi produit</h1><p class="page-sub">Répartition des ventes par catégorie de produit (sec / froid), à partir des ventes importées avec détail produit par ligne de facture.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <select id="sp-zone"><option value="">Tous les secteurs</option>${SECTEUR_NAMES.map(s=>`<option>${escapeHtml(s)}</option>`).join('')}</select>
+        <select id="sp-commercial"><option value="">Tous les commerciaux</option>${[...APP.profils.values()].filter(p=>p.role==='commercial').sort((a,b)=>a.nom<b.nom?-1:1).map(p=>`<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('')}</select>
+        ${monthNavHTML('sp')}
+      </div>
+    </div>
+    <div id="sp-body"></div>
+  `;
+  wireDemoBanner(content);
+  let curFrom = periodCutoff(30), curTo = todayISO();
+  function apply(from, to){
+    const secteur = content.querySelector('#sp-zone').value;
+    const commercialId = content.querySelector('#sp-commercial').value;
+    renderSuiviProduitsBody(content.querySelector('#sp-body'), {secteur, commercialId, sinceISO: from, toISO: to});
+  }
+  content.querySelector('#sp-zone').addEventListener('change', ()=>apply(curFrom, curTo));
+  content.querySelector('#sp-commercial').addEventListener('change', ()=>apply(curFrom, curTo));
+  wireMonthNav(content, 'sp', (from,to)=>{ curFrom=from; curTo=to; apply(from,to); });
+}
+// Agrège les lignes de facture (ventes importées de l'ERP) sur la période filtrée et calcule les
+// indicateurs/KPI du "Suivi produit". Les passages terrain saisis sans import ERP n'ont pas de détail
+// produit réel (seulement une case à cocher par grande catégorie, voir renderProduitsVendus) et ne sont
+// donc pas comptabilisés ici : la page l'indique explicitement dans son sous-titre et dans l'état vide.
+function renderSuiviProduitsBody(box, f){
+  const visites = filteredVisites(f).filter(v=>v.statut==='vendu');
+  const lignes = [];
+  visites.forEach(v=>{ (v.factures||[]).forEach(fa=>{ (fa.lignes||[]).forEach(l=>{
+    if(!l.produit) return;
+    lignes.push({ produit: l.produit, valeur: l.valeur||0, quantite: l.quantite||0, categorie: categorieProduit(l.produit), commercialId: v.commercialId });
+  }); }); });
+
+  if(!lignes.length){
+    box.innerHTML = `<div class="empty-state">Aucune vente avec détail produit (import ERP) sur cette période et ce filtre.</div>`;
+    return;
+  }
+
+  const caTotal = lignes.reduce((s,l)=>s+l.valeur,0);
+  const parCategorie = {};
+  CATEGORIES_PRODUIT.forEach(c=>parCategorie[c.id]={ca:0, refs:new Set()});
+  lignes.forEach(l=>{ parCategorie[l.categorie].ca += l.valeur; parCategorie[l.categorie].refs.add(l.produit); });
+
+  const caFroid = CATEGORIES_PRODUIT.filter(c=>c.id!=='sec').reduce((s,c)=>s+parCategorie[c.id].ca,0);
+  const caSec = parCategorie['sec'].ca;
+  const pctFroid = caTotal ? Math.round(caFroid/caTotal*100) : 0;
+  const pctSec = caTotal ? Math.round(caSec/caTotal*100) : 0;
+  const refsTotal = new Set(lignes.map(l=>l.produit)).size;
+
+  const byProduitVal = {}; const byProduitQte = {};
+  lignes.forEach(l=>{ byProduitVal[l.produit]=(byProduitVal[l.produit]||0)+l.valeur; byProduitQte[l.produit]=(byProduitQte[l.produit]||0)+l.quantite; });
+  const topProduitEntry = Object.entries(byProduitVal).sort((a,b)=>b[1]-a[1])[0];
+
+  // Évolution du CA froid vs la période précédente de même durée (même filtre secteur/commercial),
+  // sur le même principe que l'évolution du CA affichée dans le tableau de bord général.
+  const periodDays = Math.max(1, Math.round((new Date(f.toISO) - new Date(f.sinceISO))/86400000) + 1);
+  const prevToDate = new Date(f.sinceISO); prevToDate.setDate(prevToDate.getDate()-1);
+  const prevFromDate = new Date(prevToDate); prevFromDate.setDate(prevFromDate.getDate()-(periodDays-1));
+  const prevVisites = filteredVisites({commercialId:f.commercialId, secteur:f.secteur, sinceISO:isoDate(prevFromDate), toISO:isoDate(prevToDate)}).filter(v=>v.statut==='vendu');
+  let prevCaFroid = 0;
+  prevVisites.forEach(v=>{ (v.factures||[]).forEach(fa=>{ (fa.lignes||[]).forEach(l=>{
+    if(!l.produit) return;
+    if(categorieProduit(l.produit)!=='sec') prevCaFroid += (l.valeur||0);
+  }); }); });
+  const caFroidDeltaPct = prevCaFroid>0 ? Math.round((caFroid-prevCaFroid)/prevCaFroid*100) : (caFroid>0 ? 100 : 0);
+
+  box.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-tile"><div class="kpi-label">CA produit (détaillé)</div><div class="kpi-value">${fmtNum(caTotal)}</div><div class="kpi-sub">FCFA · ${lignes.length} ligne${lignes.length>1?'s':''} de facture</div></div>
+      <div class="kpi-tile"><div class="kpi-label">Part froid / frais</div><div class="kpi-value">${pctFroid}%</div><div class="kpi-sub">${fmtNum(caFroid)} FCFA (glace, surgelé, charcuterie, yaourt &amp; fromage)</div></div>
+      <div class="kpi-tile"><div class="kpi-label">Part sec</div><div class="kpi-value">${pctSec}%</div><div class="kpi-sub">${fmtNum(caSec)} FCFA</div></div>
+      <div class="kpi-tile"><div class="kpi-label">Évolution CA froid</div><div class="kpi-value" style="color:${caFroidDeltaPct>=0?'var(--good)':'var(--critical)'};">${caFroidDeltaPct>=0?'+':''}${caFroidDeltaPct}%</div><div class="kpi-sub">vs période précédente (${fmtNum(prevCaFroid)} FCFA)</div></div>
+      <div class="kpi-tile"><div class="kpi-label">Références vendues</div><div class="kpi-value">${refsTotal}</div><div class="kpi-sub">produits distincts sur la période</div></div>
+      <div class="kpi-tile"><div class="kpi-label">Produit vedette</div><div class="kpi-value" style="font-size:15px;line-height:1.3;">${topProduitEntry?escapeHtml(topProduitEntry[0]):'—'}</div><div class="kpi-sub">${topProduitEntry?fmtFCFA(topProduitEntry[1]):'—'}</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title" style="margin-bottom:10px;">CA par catégorie</div><div id="sp-chart-cat"></div></div>
+      <div class="card"><div class="card-title" style="margin-bottom:10px;">Top 10 produits (valeur)</div><div id="sp-chart-top-val"></div></div>
+      <div class="card"><div class="card-title" style="margin-bottom:10px;">Top 10 produits (quantité)</div><div id="sp-chart-top-qte"></div></div>
+      ${!f.commercialId ? `<div class="card"><div class="card-title" style="margin-bottom:10px;">CA froid par commercial</div><div id="sp-chart-com"></div></div>` : ''}
+    </div>
+    <div class="card"><div class="card-title" style="margin-bottom:10px;">Détail par catégorie</div><div class="table-wrap" id="sp-table"></div></div>
+  `;
+
+  drawBarChartH(box.querySelector('#sp-chart-cat'), CATEGORIES_PRODUIT.map(c=>({label:c.nom, value: parCategorie[c.id].ca})), fmtFCFA, 'var(--s1)');
+  drawBarChartH(box.querySelector('#sp-chart-top-val'), Object.entries(byProduitVal).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([label,value])=>({label,value})), fmtFCFA, 'var(--s3)');
+  drawBarChartH(box.querySelector('#sp-chart-top-qte'), Object.entries(byProduitQte).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([label,value])=>({label,value})), v=>fmtNum(v)+' unités', 'var(--s2)');
+
+  if(!f.commercialId){
+    const byComFroid = {};
+    lignes.filter(l=>l.categorie!=='sec').forEach(l=>{ const p=APP.profils.get(l.commercialId); const nom=p?p.nom:'—'; byComFroid[nom]=(byComFroid[nom]||0)+l.valeur; });
+    drawBarChartH(box.querySelector('#sp-chart-com'), Object.entries(byComFroid).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value).slice(0,10), fmtFCFA, 'var(--s1)');
+  }
+
+  const table = box.querySelector('#sp-table');
+  const rows = CATEGORIES_PRODUIT.map(c=>{
+    const d = parCategorie[c.id];
+    const pct = caTotal ? Math.round(d.ca/caTotal*100) : 0;
+    return {nom:c.nom, ca:d.ca, refs:d.refs.size, pct};
+  }).sort((a,b)=>b.ca-a.ca);
+  table.innerHTML = `<table><thead><tr><th>Catégorie</th><th>CA</th><th>Part</th><th>Références</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${escapeHtml(r.nom)}</td><td class="num">${fmtFCFA(r.ca)}</td><td class="num">${r.pct}%</td><td class="num">${r.refs}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
 
 /* ---- chart primitives ---- */
 function chartFrame(container, h){
